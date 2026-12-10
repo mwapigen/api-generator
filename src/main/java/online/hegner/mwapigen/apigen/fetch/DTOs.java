@@ -111,7 +111,7 @@ public final class DTOs {
 		private String submoduleparamprefix;
 		private boolean allowsduplicates;
 		private List<JsonNode> info;
-		private int[] extranamepaces;
+		private int[] extranamespaces;
 
 		public void setType(JsonNode type) throws JacksonException, IllegalArgumentException {
 			if (type.isArray() && !type.isEmpty()) {
