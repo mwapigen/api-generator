@@ -1,0 +1,9 @@
+target/
+output/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.superpowers/
+dependency-reduced-pom.xml
