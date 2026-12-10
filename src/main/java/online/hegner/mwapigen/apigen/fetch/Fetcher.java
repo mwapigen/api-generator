@@ -1,0 +1,33 @@
+package online.hegner.mwapigen.apigen.fetch;
+
+import java.io.IOException;
+
+import org.apache.hc.client5.http.impl.classic.HttpClients;
+import org.apache.hc.core5.http.ClassicHttpRequest;
+import org.apache.hc.core5.http.io.entity.EntityUtils;
+import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
+
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
+
+public class Fetcher {
+
+	public static final ObjectMapper JSON = JsonMapper.builder().build();
+
+	public static String getJson(String url) {
+		try (var client = HttpClients.createDefault()) {
+			ClassicHttpRequest get = ClassicRequestBuilder.get(url).build();
+			return client.execute(get, resp -> EntityUtils.toString(resp.getEntity()));
+		} catch (IOException e) {
+			throw new RuntimeException("Failed to fetch " + url, e);
+		}
+	}
+
+	public static <T> T parseJson(String json, Class<T> type) {
+		return JSON.readValue(json, type);
+	}
+
+	public static <T> T fetch(String url, Class<T> type) {
+		return parseJson(getJson(url), type);
+	}
+}
