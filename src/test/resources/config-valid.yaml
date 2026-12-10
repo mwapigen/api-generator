@@ -1,0 +1,7 @@
+name: testwiki
+artifactId: testwiki-api
+wikis:
+  - name: PF
+    url: https://pathfinderwiki.com/w/api.php
+  - name: SF
+    url: https://starfinderwiki.com/w/api.php
