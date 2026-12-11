@@ -15,8 +15,9 @@ import @(pkg).Wiki;
 	@for((it,iw):info.getUsergroups()) {
 		@iw.getJavaName()(
 			"@iw.getWikiName()"
-		)@if(it.last()){;}else{,}
+		),
 	}
+	;
 
 	@@Getter(onMethod_=@@JsonValue)
 	private final String name;

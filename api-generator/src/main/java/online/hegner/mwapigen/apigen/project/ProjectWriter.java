@@ -1,0 +1,188 @@
+package online.hegner.mwapigen.apigen.project;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import org.apache.commons.io.FileUtils;
+
+import com.fizzed.rocker.runtime.StringBuilderOutput;
+import com.google.googlejavaformat.java.Formatter;
+import com.google.googlejavaformat.java.FormatterException;
+import com.google.googlejavaformat.java.JavaFormatterOptions;
+
+import online.hegner.mwapigen.apigen.Config;
+import online.hegner.mwapigen.apigen.model.APIModule;
+import online.hegner.mwapigen.apigen.model.APIInfo;
+import online.hegner.mwapigen.apigen.templates.GenInterwiki;
+import online.hegner.mwapigen.apigen.templates.GenModule;
+import online.hegner.mwapigen.apigen.templates.GenNS;
+import online.hegner.mwapigen.apigen.templates.GenParam;
+import online.hegner.mwapigen.apigen.templates.GenReadme;
+import online.hegner.mwapigen.apigen.templates.GenUserGroup;
+import online.hegner.mwapigen.apigen.templates.GenWiki;
+
+import lombok.extern.slf4j.Slf4j;
+
+/**
+ * Writes the complete generated client project to an output directory: the
+ * Maven pom (from a build-time filtered template), the static runtime
+ * classes (substituted but not reformatted), the generated enums and module
+ * classes (rendered via the Rocker templates and run through
+ * google-java-format), and the README.
+ *
+ * <p>Ported from bots-parent {@code ProjectWriter}. Differences:
+ * <ul>
+ * <li>resources are loaded from the classpath instead of relative file
+ * paths, so the writer works from the shaded jar as well as from the build
+ * directory; the runtime template list is a hardcoded manifest because
+ * classpath directories cannot be listed portably;</li>
+ * <li>the generated pom keeps only the dependencies the client needs
+ * (jackson, httpclient5, lombok, commons-lang3, slf4j) with versions
+ * resolved from the generator pom at generator build time, so Dependabot
+ * bumps on the generator propagate to the generated clients;</li>
+ * <li>modules are written in sorted path order for deterministic output.</li>
+ * </ul>
+ */
+@Slf4j
+public class ProjectWriter {
+
+	/**
+	 * Manifest of the runtime templates under {@code src/main/resources/runtime}.
+	 * Classpath directories cannot be listed portably, and the set of runtime
+	 * files is stable, so the list is hardcoded; it only changes when the
+	 * runtime templates themselves change.
+	 */
+	private static final List<String> RUNTIME_TEMPLATES = List.of(
+		"runtime/AAPI.java.tpl",
+		"runtime/MWApi.java.tpl",
+		"runtime/model/AAPIExceptions.java.tpl",
+		"runtime/model/AAPIModule.java.tpl",
+		"runtime/model/AAPISubmodule.java.tpl",
+		"runtime/model/AAPITokenModule.java.tpl",
+		"runtime/model/AnyJson.java.tpl",
+		"runtime/model/ContainsPageRef.java.tpl",
+		"runtime/model/PageRef.java.tpl",
+		"runtime/model/PageTitle.java.tpl",
+		"runtime/model/Retry.java.tpl",
+		"runtime/responses/AAPIWrappedResponse.java.tpl",
+		"runtime/responses/DeleteResponse.java.tpl",
+		"runtime/responses/EditResponse.java.tpl",
+		"runtime/responses/IResponse.java.tpl",
+		"runtime/responses/ParseResponse.java.tpl",
+		"runtime/responses/QueryResponse.java.tpl",
+		"runtime/responses/UploadResponse.java.tpl",
+		"runtime/responses/UserrightsResponse.java.tpl"
+	);
+
+	/** replaces the runtime template tokens {{PACKAGE}} and {{PREFIX}} */
+	public static String substitute(String content, String pkg, String prefix) {
+		return content.replace("{{PACKAGE}}", pkg).replace("{{PREFIX}}", prefix);
+	}
+
+	/** formats Java source with google-java-format (AOSP, tabs); passthrough on failure */
+	public static String formatJava(String source) {
+		try {
+			return new Formatter(JavaFormatterOptions.builder()
+				.style(JavaFormatterOptions.Style.AOSP)
+				.build())
+				.formatSource(source)
+				.replace("    ", "\t");
+		} catch (FormatterException e) {
+			log.warn("Failed formatting, emitting unformatted: {}", e.getMessage());
+			return source;
+		}
+	}
+
+	public void write(Config cfg, Path outDir, String datePart,
+			APIInfo info, Map<String, APIModule> modules) throws IOException {
+		var pkg = cfg.pkg();
+		var version = cfg.version(datePart);
+		FileUtils.deleteQuietly(outDir.toFile());
+		Files.createDirectories(outDir);
+
+		// pom: {{...}} tokens are substituted at generation time, ${...}
+		// version properties were resolved by Maven filtering at generator
+		// build time (the Dependabot loop)
+		Files.writeString(outDir.resolve("pom.xml"),
+			readResource("/templates/pom.xml.tpl")
+				.replace("{{GROUP_ID}}", cfg.groupId())
+				.replace("{{ARTIFACT_ID}}", cfg.artifactId())
+				.replace("{{VERSION}}", version));
+
+		var srcRoot = outDir.resolve("src/main/java");
+		var pkgDir = srcRoot.resolve(pkg.replace('.', '/') + "/");
+		Files.createDirectories(pkgDir);
+
+		// static runtime classes: substituted, NOT formatted (pre-formatted).
+		// The model/ and responses/ subdirectories belong under api/ to match
+		// their {{PACKAGE}}.api.model / .api.responses package declarations.
+		for (var tpl : RUNTIME_TEMPLATES) {
+			var rel = tpl.substring("runtime/".length()).replace(".tpl", "");
+			if (rel.startsWith("model/") || rel.startsWith("responses/"))
+				rel = "api/" + rel;
+			var target = pkgDir.resolve(rel);
+			Files.createDirectories(target.getParent());
+			Files.writeString(target,
+				substitute(readResource("/" + tpl), pkg, cfg.classPrefix()));
+		}
+
+		// generated enums and modules: rendered + formatted. The templates
+		// take the ROOT package and emit their own package declarations
+		// (modules in <pkg>.api.generated, params/NS/Interwiki/UserGroup in
+		// <pkg>.api.generated.params, Wiki in <pkg>).
+		var paramsDir = pkgDir.resolve("api/generated/params/");
+		Files.createDirectories(paramsDir);
+		writeFormatted(paramsDir.resolve("NS.java"),
+			GenNS.template(info, pkg));
+		writeFormatted(paramsDir.resolve("Interwiki.java"),
+			GenInterwiki.template(info, pkg));
+		writeFormatted(paramsDir.resolve("UserGroup.java"),
+			GenUserGroup.template(info, pkg));
+		writeFormatted(pkgDir.resolve("Wiki.java"),
+			GenWiki.template(cfg, pkg));
+
+		// sorted module paths for deterministic output (Part 2 hardens this,
+		// but the writer does it right from the start)
+		var sorted = new TreeMap<>(modules);
+		for (var m : sorted.values()) {
+			writeFormatted(pkgDir.resolve("api/generated/" + m.getJavaName() + ".java"),
+				GenModule.template(m, pkg));
+			for (var p : m.getParameters()) {
+				if (p.requiresEnum())
+					writeFormatted(paramsDir.resolve(p.getJavaType() + ".java"),
+						GenParam.template(p, pkg));
+			}
+		}
+
+		// README: rendered markdown, NOT formatted (and not whitespace-collapsed;
+		// the post-processor skips GenReadme)
+		Files.writeString(outDir.resolve("README.md"),
+			GenReadme.template(cfg, pkg, version)
+				.render(StringBuilderOutput.FACTORY)
+				.toString());
+	}
+
+	private void writeFormatted(Path target, com.fizzed.rocker.RockerModel model)
+			throws IOException {
+		Files.writeString(target,
+			formatJava(model.render(StringBuilderOutput.FACTORY).toString()));
+	}
+
+	private static String readResource(String path) {
+		try (InputStream in = ProjectWriter.class.getResourceAsStream(path)) {
+			if (in == null)
+				throw new IOException("Resource not found on classpath: " + path);
+			return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			throw new UncheckedIOException(e);
+		}
+	}
+}

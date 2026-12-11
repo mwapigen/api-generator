@@ -27,7 +27,9 @@ import com.fizzed.rocker.model.ValueExpression;
  * </ul>
  *
  * <p>Unlike bots-parent's version there is no package guard: all of this
- * generator's templates want the whitespace collapsing.
+ * generator's code templates want the whitespace collapsing. The one
+ * exception is {@code GenReadme} (Task 9), which renders markdown whose
+ * line structure must survive, so it is skipped by name.
  */
 public class RockerWhitespacePostProcessor implements TemplateModelPostProcessor {
 
@@ -35,6 +37,8 @@ public class RockerWhitespacePostProcessor implements TemplateModelPostProcessor
 
 	@Override
 	public TemplateModel process(TemplateModel templateModel, int ppIndex) throws PostProcessorException {
+		if ("GenReadme".equals(templateModel.getName()))
+			return templateModel;
 		templateModel.getUnits().replaceAll(this::handle);
 		templateModel.getUnits().removeIf(tu -> tu instanceof PlainText pt && pt.getText().isEmpty());
 		new TemplateParser(new RockerConfiguration()).combineAdjacentPlain(templateModel);
