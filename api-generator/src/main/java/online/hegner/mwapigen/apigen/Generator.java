@@ -2,14 +2,21 @@ package online.hegner.mwapigen.apigen;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 
 import online.hegner.mwapigen.apigen.fetch.DTOs;
 import online.hegner.mwapigen.apigen.fetch.Fetcher;
@@ -267,5 +274,39 @@ public class Generator {
 	/** production source delegating to {@link Fetcher} */
 	public static Generator production() {
 		return new Generator(Fetcher::getJson);
+	}
+
+	/** production source with an on-disk request cache (used during development). */
+	public static Generator productionCached(Path cacheDir) {
+		return new Generator(caching(cacheDir, Fetcher::getJson));
+	}
+
+	/**
+	 * Wraps a source with a simple file cache: each URL maps to a file named by
+	 * its SHA-256 hex digest. Only used when explicitly enabled by the caller.
+	 */
+	public static JsonSource caching(Path cacheDir, JsonSource delegate) {
+		return url -> {
+			try {
+				Files.createDirectories(cacheDir);
+				String hash = HexFormat.of().formatHex(
+					MessageDigest.getInstance("SHA-256").digest(url.getBytes(StandardCharsets.UTF_8)));
+				Path file = cacheDir.resolve(hash + ".json");
+				if (Files.exists(file)) {
+					log.debug("Cache hit {}", url);
+					return Files.readString(file, StandardCharsets.UTF_8);
+				}
+				log.info("Fetching (cache miss) {}", url);
+				String body = delegate.getJson(url);
+				Path tmp = cacheDir.resolve(hash + ".tmp");
+				Files.writeString(tmp, body, StandardCharsets.UTF_8);
+				Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+				return body;
+			} catch (IOException e) {
+				throw new UncheckedIOException("Cache I/O for " + url, e);
+			} catch (NoSuchAlgorithmException e) {
+				throw new RuntimeException(e);
+			}
+		};
 	}
 }

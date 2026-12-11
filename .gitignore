@@ -7,3 +7,4 @@ output/
 .settings/
 .superpowers/
 dependency-reduced-pom.xml
+.cache/

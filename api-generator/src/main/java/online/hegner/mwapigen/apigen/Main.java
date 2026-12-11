@@ -29,6 +29,9 @@ public class Main implements Runnable {
 	@Option(names = "--skip-compile-check", description = "Do not compile the generated project after generation.")
 	boolean skipCompileCheck;
 
+	@Option(names = "--cache-dir", description = "Directory for cached API responses. Caching is only used when this is set.")
+	Path cacheDir;
+
 	@Override
 	public void run() {
 		var cfg = Config.load(config);
@@ -39,7 +42,9 @@ public class Main implements Runnable {
 		System.out.println("Generating "+cfg.artifactId()+" "+cfg.version(datePart)
 			+" for "+cfg.wikis().size()+" wiki(s) into "+target);
 
-		var gen = Generator.production();
+		var gen = cacheDir != null ? Generator.productionCached(cacheDir) : Generator.production();
+		if (cacheDir != null)
+			System.out.println("Using API response cache: " + cacheDir.toAbsolutePath());
 		var info = gen.fetchSiteinfo(cfg);
 		var modules = gen.fetchModules(cfg);
 		var writer = new ProjectWriter();
