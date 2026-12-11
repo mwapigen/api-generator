@@ -1,0 +1,14 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "info",
+        "path": "query+info",
+        "prefix": "in",
+        "parameters": [
+          {"name": "inprop", "type": ["protection"], "submoduleparamprefix": null}
+        ]
+      }
+    ]
+  }
+}

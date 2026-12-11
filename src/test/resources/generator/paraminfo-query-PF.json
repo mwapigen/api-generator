@@ -1,0 +1,29 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "query",
+        "path": "query",
+        "prefix": "",
+        "parameters": [
+          {
+            "name": "prop",
+            "type": ["info", "parse", "pageprops", "deprecatedthing"],
+            "submodules": {
+              "info": "query+info",
+              "parse": "query+parse",
+              "pageprops": "query+pageprops",
+              "deprecatedthing": "query+deprecatedthing"
+            },
+            "submoduleparamprefix": ""
+          },
+          {
+            "name": "list",
+            "type": ["allcategories"],
+            "submodules": {"allcategories": "query+allcategories"}
+          }
+        ]
+      }
+    ]
+  }
+}

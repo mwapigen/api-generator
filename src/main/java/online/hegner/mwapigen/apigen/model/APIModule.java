@@ -164,6 +164,19 @@ public class APIModule {
 		}
 	}
 
+	/**
+	 * Remove a parameter from this module (from all three parameter lists).
+	 * Used by the Generator's submodule-degradation guard: a submodule
+	 * parameter whose merged type degraded from ENUM to STRING (because one
+	 * wiki reports it as a plain string) has no enum values to link, so it
+	 * is dropped instead of being rendered as a broken submodule parameter.
+	 */
+	public void dropParameter(APIParam param) {
+		parameters.remove(param);
+		requiredParameters.remove(param);
+		optionalParameters.remove(param);
+	}
+
 	public static record PageSetter(String idField, String pageField, boolean multi, boolean required) {}
 
 	private static void extractPageTitle(APIModule mod) {

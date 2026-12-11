@@ -1,0 +1,15 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "namespaces": {
+      "0": {"id": 0, "case": "first-letter", "name": "", "canonical": "", "content": true}
+    },
+    "interwikimap": [],
+    "usergroups": [
+      {"name": "*"},
+      {"name": "sysop"},
+      {"name": "bot"},
+      {"name": "autoconfirmed"}
+    ]
+  }
+}

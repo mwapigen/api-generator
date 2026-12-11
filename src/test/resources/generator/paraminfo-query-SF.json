@@ -1,0 +1,23 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "query",
+        "path": "query",
+        "prefix": "",
+        "parameters": [
+          {
+            "name": "prop",
+            "type": ["info"],
+            "submodules": {"info": "query+info"},
+            "submoduleparamprefix": ""
+          },
+          {
+            "name": "list",
+            "type": "string"
+          }
+        ]
+      }
+    ]
+  }
+}

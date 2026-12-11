@@ -1,0 +1,14 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "allcategories",
+        "path": "query+allcategories",
+        "prefix": "ac",
+        "parameters": [
+          {"name": "aclimit", "type": "limit"}
+        ]
+      }
+    ]
+  }
+}
