@@ -6,14 +6,12 @@ import {{PACKAGE}}.api.generated.params.NS;
 import lombok.AccessLevel;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
-import lombok.ToString;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.deser.std.StdScalarDeserializer;
 
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-@ToString
 public class PageRef implements ContainsPageRef, Comparable<PageRef> {
 
 	private final PageTitle title;
@@ -78,6 +76,11 @@ public class PageRef implements ContainsPageRef, Comparable<PageRef> {
 	@Override
 	public int compareTo(PageRef o) {
 		return title.compareTo(o.title);
+	}
+
+	@Override
+	public String toString() {
+		return title.toString();
 	}
 
 	private static class WithId extends PageRef {

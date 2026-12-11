@@ -33,6 +33,7 @@ import {{PACKAGE}}.api.model.Retry.RetryException;
 import {{PACKAGE}}.api.responses.AAPIWrappedResponse;
 import {{PACKAGE}}.api.responses.IResponse;
 import {{PACKAGE}}.api.responses.QueryResponse;
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
