@@ -1,0 +1,43 @@
+@import online.hegner.mwapigen.apigen.model.APIInfo
+@import java.util.List
+
+@args(APIInfo info, String pkg)
+
+package @(pkg).api.generated.params;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+import @(pkg).Wiki;
+
+@@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum Interwiki {
+	@for((it,iw):info.getInterwikis()) {
+		@iw.getJavaName()(
+			"@iw.getPrefix()",
+			"@iw.getUrl()",
+			@if(iw.getWiki()!=null){Wiki.@iw.getWiki().name()}else{null}
+		)@if(it.last()){;}else{,}
+	}
+
+	@@Getter(onMethod_=@@JsonValue)
+	private final String prefix;
+	private final String url;
+	private final Wiki wiki;
+
+	public static Interwiki fromPrefix(String prefix) {
+		var res = fromPrefixOrNull(prefix);
+		if(res == null)
+			throw new IllegalArgumentException("Unknown interwiki prefix "+prefix);
+		return res;
+	}
+
+	public static Interwiki fromPrefixOrNull(String prefix) {
+		return switch(prefix) {
+			@for(iw:info.getInterwikis()) {
+				case "@iw.getPrefix()" -> @iw.getJavaName();
+			}
+			case null, default -> null;
+		};
+	}
+}

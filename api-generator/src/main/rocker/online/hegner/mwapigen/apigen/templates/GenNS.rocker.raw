@@ -1,0 +1,65 @@
+@import online.hegner.mwapigen.apigen.model.APIInfo
+@import java.util.List
+
+@args(APIInfo info, String pkg)
+
+package @(pkg).api.generated.params;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+
+import java.util.EnumMap;
+import java.util.Map;
+import @(pkg).Wiki;
+
+@@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum NS {
+	@for((it,ns):info.getNamespaces()) {
+		@ns.getJavaName()(
+			@ns.getId(),
+			@ns.isTalk(),
+			"@ns.getPrefix()",
+			"@ns.getLabel()",
+			@if(ns.getAlternativeLabels() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativeLabels().entrySet()) {Wiki.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null},
+			@if(ns.getAlternativePrefixes() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativePrefixes().entrySet()) {Wiki.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null}
+		)@if(it.last()){;}else{,}
+	}
+
+	@@Getter(onMethod_=@@JsonValue)
+	private final int id;
+	private final boolean talk;
+	private final String prefix;
+	private final String label;
+	private final EnumMap<Wiki, String> alternativeLabels;
+	private final EnumMap<Wiki, String> alternativePrefixes;
+
+	public static NS fromId(int id) {
+		return switch(id) {
+			@for(ns:info.getNamespaces()) {
+				case @ns.getId() -> @ns.getJavaName();
+			}
+			default -> throw new IllegalArgumentException("Unknown namespace id "+id);
+		};
+	}
+
+	public static NS fromName(String name) {
+		NS result = fromNameOrNull(name);
+		if(result == null) {
+			throw new IllegalArgumentException("Unknown namespace name "+name);
+		}
+		return result;
+	}
+
+	public static NS fromNameOrNull(String name) {
+		return switch(name) {
+			@for(ns:info.getNamespaces()) {
+				case
+					"@ns.getLabel()"
+					@if(ns.getAlternativeLabels() != null) {@for(v:ns.getAlternativeLabels().values()){, "@v"}}
+					-> @ns.getJavaName();
+			}
+			default -> null;
+		};
+	}
+}

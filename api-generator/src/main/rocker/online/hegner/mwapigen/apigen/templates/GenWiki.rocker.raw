@@ -1,0 +1,16 @@
+@import online.hegner.mwapigen.apigen.Config
+
+@args(Config cfg, String pkg)
+
+package @(pkg);
+
+import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+
+@@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum Wiki {
+	@for((it,w):cfg.wikis()) {
+		@w.name()("@w.url()")@if(!it.last()){,}else{;}
+	}
+
+	private final String apiURL;
+}

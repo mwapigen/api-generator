@@ -1,0 +1,23 @@
+@import online.hegner.mwapigen.apigen.model.APIInfo
+@import java.util.List
+
+@args(APIInfo info, String pkg)
+
+package @(pkg).api.generated.params;
+
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+import @(pkg).Wiki;
+
+@@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum UserGroup {
+	@for((it,iw):info.getUsergroups()) {
+		@iw.getJavaName()(
+			"@iw.getWikiName()"
+		)@if(it.last()){;}else{,}
+	}
+
+	@@Getter(onMethod_=@@JsonValue)
+	private final String name;
+}
