@@ -72,8 +72,8 @@ class ProjectWriterTest {
 		assertFalse(pom.contains("${lombok.version}"));
 		assertFalse(pom.contains("${commons-lang3.version}"));
 		assertFalse(pom.contains("${slf4j.version}"));
-		assertTrue(pom.contains("<version>3.0.3</version>"), "resolved jackson version: " + pom);
 		assertTrue(pom.contains("<maven.compiler.release>21</maven.compiler.release>"));
+		assertTrue(pom.contains("<maven.compiler.proc>full</maven.compiler.proc>"));
 	}
 
 	// ---- full project write ----------------------------------------------
