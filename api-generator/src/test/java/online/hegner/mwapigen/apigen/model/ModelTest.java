@@ -531,7 +531,7 @@ class ModelTest {
 			param("rvlimit", GenAPIParameterType.LIMIT, null));
 		mod.setPrefix("rv");
 		mod.getParameters().getFirst().setMulti(true);
-		mod.getParameters().getFirst().setHighmax(500);
+		mod.getParameters().getFirst().setHighmax(500L);
 
 		var api = APIModule.create("AAPI",
 			new LinkedHashMap<>(Map.of(pf, mod)),

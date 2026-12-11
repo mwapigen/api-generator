@@ -1,0 +1,17 @@
+name: wikipedia
+artifactId: wikipedia-api
+wikis:
+  - name: EN
+    url: https://en.wikipedia.org/w/api.php
+  - name: DE
+    url: https://de.wikipedia.org/w/api.php
+  - name: FR
+    url: https://fr.wikipedia.org/w/api.php
+  - name: COMMONS
+    url: https://commons.wikimedia.org/w/api.php
+  - name: WIKIDATA
+    url: https://www.wikidata.org/w/api.php
+  - name: META
+    url: https://meta.wikimedia.org/w/api.php
+  - name: MWORG
+    url: https://www.mediawiki.org/w/api.php

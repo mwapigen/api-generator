@@ -1,7 +1,10 @@
 package online.hegner.mwapigen.apigen;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.LocalDate;
+
+import online.hegner.mwapigen.apigen.project.ProjectWriter;
 
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -35,8 +38,38 @@ public class Main implements Runnable {
 		var target = out == null ? Path.of("output", cfg.name()) : out;
 		System.out.println("Generating "+cfg.artifactId()+" "+cfg.version(datePart)
 			+" for "+cfg.wikis().size()+" wiki(s) into "+target);
-		// generation is wired in a later task
-		System.out.println("Nothing generated yet (pipeline not wired).");
+
+		var gen = Generator.production();
+		var info = gen.fetchSiteinfo(cfg);
+		var modules = gen.fetchModules(cfg);
+		var writer = new ProjectWriter();
+		try {
+			writer.write(cfg, target, datePart, info, modules);
+		} catch (IOException e) {
+			throw new RuntimeException("Failed to write generated project", e);
+		}
+		System.out.println("Generated "+cfg.artifactId()+" "+cfg.version(datePart)
+			+" at "+target+" ("+modules.size()+" modules)");
+
+		if (!skipCompileCheck) {
+			System.out.println("Compile check...");
+			int code;
+			try {
+				code = new ProcessBuilder("mvn", "-B", "-f",
+						target.resolve("pom.xml").toString(), "compile")
+					.inheritIO().start().waitFor();
+			} catch (IOException e) {
+				throw new RuntimeException("Failed to launch mvn for compile check", e);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new RuntimeException("Compile check interrupted", e);
+			}
+			if (code != 0) {
+				System.err.println("Generated project failed to compile");
+				System.exit(1);
+			}
+			System.out.println("Compile check passed");
+		}
 	}
 
 	public static void main(String... args) {

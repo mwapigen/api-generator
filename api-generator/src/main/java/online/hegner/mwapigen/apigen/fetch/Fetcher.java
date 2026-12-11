@@ -16,7 +16,12 @@ public class Fetcher {
 
 	public static String getJson(String url) {
 		try (var client = HttpClients.createDefault()) {
-			ClassicHttpRequest get = ClassicRequestBuilder.get(url).build();
+			ClassicHttpRequest get = ClassicRequestBuilder.get(url)
+				// Wikimedia wikis reject requests without a User-Agent with 403
+				.setHeader("User-Agent",
+					"mediawiki-api-generator/" + online.hegner.mwapigen.apigen.Config.GENERATOR_VERSION
+					+ " (https://github.com/hegner/mediawiki-api-generator)")
+				.build();
 			return client.execute(get, resp -> EntityUtils.toString(resp.getEntity()));
 		} catch (IOException e) {
 			throw new RuntimeException("Failed to fetch " + url, e);

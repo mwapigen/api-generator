@@ -41,7 +41,7 @@ public class APIParam {
 	private boolean required;
 	private boolean multi;
 	private GenAPITokenType tokentype;
-	private Integer highmax;
+	private Long highmax;
 	private String submoduleparamprefix;
 	private String description;
 	/** merged submodules map: enum value → module path (union across wikis) */
@@ -224,7 +224,7 @@ public class APIParam {
 		return multi;
 	}
 
-	public Integer getMaxValue() {
+	public Long getMaxValue() {
 		return highmax;
 	}
 

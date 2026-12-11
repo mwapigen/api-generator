@@ -91,12 +91,14 @@ public final class DTOs {
 		private JsonNode defaultValue;
 		private boolean deprecated;
 		private boolean multi;
-		private Integer lowlimit;
-		private Integer highlimit;
-		private Integer limit;
-		private Integer min;
-		private Integer max;
-		private Integer highmax;
+		// limits are Long: real paraminfo reports values beyond int range
+		// (e.g. max=5368709120 on upload-related modules)
+		private Long lowlimit;
+		private Long highlimit;
+		private Long limit;
+		private Long min;
+		private Long max;
+		private Long highmax;
 		private SequencedMap<String, String> submodules;
 		private List<String> internalvalues;
 		private List<String> deprecatedvalues;
@@ -174,6 +176,12 @@ public final class DTOs {
 				}
 			},
 			RAW("raw", "String"),
+			EXPIRY("expiry", "java.time.Instant") {
+				@Override
+				public String codeToGetJsonValue(String name) {
+					return name + ".truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()";
+				}
+			},
 			GROUP("user-group", "UserGroup") {
 				@Override
 				public String codeToGetJsonValue(String name) {
@@ -199,7 +207,9 @@ public final class DTOs {
 			PATROL("patrol"),
 			ROLLBACK("rollback"),
 			USERRIGHTS("userrights"),
-			WATCH("watch");
+			WATCH("watch"),
+			DELETEGLOBALACCOUNT("deleteglobalaccount"),
+			SETGLOBALACCOUNTSTATUS("setglobalaccountstatus");
 
 			@Getter(onMethod_ = @JsonValue)
 			private final String jsonValue;

@@ -152,6 +152,12 @@
 							<transformers>
 								<transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
 									<mainClass>online.hegner.mwapigen.apigen.Main</mainClass>
+									<!-- google-java-format reaches into jdk.compiler internals;
+										these manifest attributes make plain `java -jar` work -->
+									<manifestEntries>
+										<Add-Opens>jdk.compiler/com.sun.tools.javac.parser jdk.compiler/com.sun.tools.javac.util jdk.compiler/com.sun.tools.javac.code jdk.compiler/com.sun.tools.javac.tree jdk.compiler/com.sun.tools.javac.file jdk.compiler/com.sun.tools.javac.main jdk.compiler/com.sun.tools.javac.model jdk.compiler/com.sun.tools.javac.api jdk.compiler/com.sun.tools.javac.processing</Add-Opens>
+										<Add-Exports>jdk.compiler/com.sun.tools.javac.parser jdk.compiler/com.sun.tools.javac.util jdk.compiler/com.sun.tools.javac.code jdk.compiler/com.sun.tools.javac.tree jdk.compiler/com.sun.tools.javac.file jdk.compiler/com.sun.tools.javac.main jdk.compiler/com.sun.tools.javac.model jdk.compiler/com.sun.tools.javac.api jdk.compiler/com.sun.tools.javac.processing</Add-Exports>
+									</manifestEntries>
 								</transformer>
 							</transformers>
 						</configuration>
