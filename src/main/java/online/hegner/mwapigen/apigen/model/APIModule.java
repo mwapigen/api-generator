@@ -1,0 +1,231 @@
+package online.hegner.mwapigen.apigen.model;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.google.common.base.CaseFormat;
+
+import online.hegner.mwapigen.apigen.Config;
+import online.hegner.mwapigen.apigen.fetch.DTOs;
+import lombok.Getter;
+
+/**
+ * One API module (e.g. {@code query+categorymembers}), merged across all
+ * wikis that have it.
+ *
+ * <p>Ported from bots-parent {@code APIModule}. Differences:
+ * <ul>
+ * <li>{@link #create(String, Map, APIInfo)} merges the per-wiki module
+ * definitions: parameters are merged by name with per-wiki support sets,
+ * enum values are unioned with per-value support sets, and deprecated or
+ * internal parameters are filtered per wiki (a parameter deprecated on one
+ * wiki is unsupported there but stays if live elsewhere);</li>
+ * <li>submodule resolution is a separate second pass,
+ * {@link #resolveSubmodules(Resolver)}, because the module graph is built
+ * across wikis first;</li>
+ * <li>special-case hooks (pageprops enum, user-group unification) stay in
+ * the Generator (Task 6): it mutates the per-wiki
+ * {@link DTOs.GenAPIParameter} objects before calling create.</li>
+ * </ul>
+ */
+@Getter
+public class APIModule {
+
+	private String classPrefix;
+	private String path;
+	private String prefix;
+	private String description;
+	private boolean mustbeposted;
+	private Set<WikiName> supportedWikis;
+	private List<APIParam> parameters = new ArrayList<>();
+	private List<APIParam> requiredParameters = new ArrayList<>();
+	private List<APIParam> optionalParameters = new ArrayList<>();
+	private List<APIParam> referencedBy = new ArrayList<>();
+	private APIParam resultContinueParam;
+	private APIParam resultLimitParam;
+	private PageSetter pageSetter;
+
+	/** resolves a module path (e.g. {@code query+info}) to its merged module */
+	public interface Resolver {
+		APIModule resolve(String path);
+	}
+
+	/**
+	 * Merge the per-wiki definitions of one module into a single
+	 * {@link APIModule}.
+	 *
+	 * @param classPrefix the configured class prefix (e.g. {@code AAPI})
+	 * @param perWiki     wiki → module definition; only wikis that have the
+	 *                    module (and where it is neither deprecated nor
+	 *                    internal) appear in the map
+	 * @param global      merged site info (unused for now, kept for parity
+	 *                    with the bots-parent signature and later tasks)
+	 */
+	public static APIModule create(
+		String classPrefix,
+		Map<Config.WikiEntry, DTOs.GenAPIModule> perWiki,
+		APIInfo global
+	) {
+		var r = new APIModule();
+		r.classPrefix = classPrefix;
+
+		// iterate wikis in config order (from global) so the merge is
+		// deterministic regardless of the caller's map implementation
+		List<Config.WikiEntry> order = global != null && global.getWikis() != null
+			? global.getWikis()
+			: List.copyOf(perWiki.keySet());
+
+		r.supportedWikis = new LinkedHashSet<>();
+		for (var wiki : order) {
+			if (perWiki.containsKey(wiki))
+				r.supportedWikis.add(new WikiName(wiki.name()));
+		}
+
+		// merge scalar module attributes across wikis
+		for (var wiki : order) {
+			var m = perWiki.get(wiki);
+			if (m == null)
+				continue;
+			r.path = m.getPath();
+			if (r.description == null)
+				r.description = m.getDescription();
+			if (r.prefix == null)
+				r.prefix = m.getPrefix() != null ? m.getPrefix() : "";
+			r.mustbeposted |= m.isMustbeposted();
+		}
+
+		// merge parameters by name across wikis
+		var byName = new LinkedHashMap<String, Map<Config.WikiEntry, DTOs.GenAPIParameter>>();
+		for (var wiki : order) {
+			var module = perWiki.get(wiki);
+			if (module == null)
+				continue;
+			// an internal module contributes no parameters on this wiki
+			if (module.isInternal())
+				continue;
+			var params = module.getParameters();
+			if (params == null)
+				continue;
+			for (var param : params) {
+				// deprecated parameters are filtered per wiki: they are
+				// unsupported on this wiki but stay if live elsewhere
+				if (param.isDeprecated())
+					continue;
+				byName.computeIfAbsent(param.getName(), k -> new LinkedHashMap<>())
+					.put(wiki, param);
+			}
+		}
+		for (var e : byName.entrySet())
+			r.parameters.add(APIParam.create(r, e.getKey(), e.getValue()));
+
+		extractContinues(r);
+		extractPageTitle(r);
+		r.parameters.forEach(p -> {
+			if (p.isRequired())
+				r.requiredParameters.add(p);
+			else
+				r.optionalParameters.add(p);
+		});
+
+		return r;
+	}
+
+	/**
+	 * Second pass: link submodule parameters to their target modules. For
+	 * every parameter with submodules, each enum value's module path is
+	 * resolved via the resolver; values whose referenced module is null
+	 * (deprecated targets) are dropped and the targets record
+	 * {@link #getReferencedBy()}.
+	 *
+	 * <p>Must be called after all modules have been created, so the resolver
+	 * can answer every path.
+	 */
+	public void resolveSubmodules(Resolver resolver) {
+		for (var param : parameters) {
+			if (!param.isSubmodule() || param.getEnumValues() == null)
+				continue;
+			for (var sub : param.getSubmodules().entrySet()) {
+				var target = resolver.resolve(sub.getValue());
+				var value = param.getEnumValues().stream()
+					.filter(v -> v.getValue().equals(sub.getKey()))
+					.findAny().orElse(null);
+				if (value == null)
+					continue;
+				value.setReferencedModule(target);
+				if (target != null)
+					target.getReferencedBy().add(param);
+			}
+			// remove values that can't be referenced (because they are deprecated)
+			param.getEnumValues().removeIf(v -> v.getReferencedModule() == null);
+		}
+	}
+
+	public static record PageSetter(String idField, String pageField, boolean multi, boolean required) {}
+
+	private static void extractPageTitle(APIModule mod) {
+		// match on the prefix-less java name so the configured class prefix
+		// (e.g. "MW" → "MWParse") does not break the special cases
+		var name = mod.getJavaName().substring(mod.classPrefix.length());
+		mod.pageSetter = switch (name) {
+			case "Parse" -> new PageSetter("pageid", "page", false, false);
+			case "Query" -> new PageSetter("pageids", "titles", true, false);
+			case "Edit", "QueryCategorymembers", "Protect", "QueryImageusage", "Delete"
+				-> new PageSetter("pageid", "title", false, true);
+			default -> null;
+		};
+
+		if (mod.pageSetter != null) {
+			mod.getParameters().removeIf(p ->
+				p.getRawName().equals(mod.pageSetter.idField())
+				|| p.getRawName().equals(mod.pageSetter.pageField())
+			);
+		}
+	}
+
+	private static void extractContinues(APIModule mod) {
+		var contCandidate = mod.parameters.stream()
+			.filter(p -> p.getRawName().equals("continue")).findAny();
+		var limitCandidate = mod.parameters.stream()
+			.filter(p -> p.getRawName().equals("limit")).findAny();
+		// if limit exists but no continue try "from" and "offset"
+		if (limitCandidate.isPresent() && contCandidate.isEmpty()) {
+			contCandidate = mod.parameters.stream()
+				.filter(p -> p.getRawName().equals("from")).findAny();
+			if (contCandidate.isEmpty())
+				contCandidate = mod.parameters.stream()
+					.filter(p -> p.getRawName().equals("offset")).findAny();
+		}
+		if (contCandidate.isEmpty())
+			return;
+
+		mod.parameters.remove(contCandidate.get());
+
+		mod.resultContinueParam = contCandidate.get();
+		mod.resultLimitParam = limitCandidate.orElse(null);
+	}
+
+	public String getJavaName() {
+		return javaName(classPrefix, path);
+	}
+
+	/** true if the module must be posted on at least one wiki */
+	public boolean requiresPost() {
+		return mustbeposted;
+	}
+
+	/** pure derivation of the module's Java class name from its path */
+	public static String javaName(String classPrefix, String path) {
+		return classPrefix
+			+ CaseFormat.LOWER_HYPHEN.converterTo(CaseFormat.UPPER_CAMEL).convert(
+				path.replace('+', '-').replace('.', '-')
+			);
+	}
+
+	public static String javaName(String classPrefix, DTOs.GenAPIModule module) {
+		return javaName(classPrefix, module.getPath());
+	}
+}
