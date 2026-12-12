@@ -165,6 +165,10 @@ public class Generator {
 				if (pWiki != null)
 					addKey(keysByWiki, pWiki, "apihelp-" + e.getKey() + "-param-" + p.getRawName());
 			}
+			// the synthetic page parameter (title/page/titles) has a message too
+			if (m.getPageSetter() != null && wiki != null)
+				addKey(keysByWiki, wiki,
+					"apihelp-" + e.getKey() + "-param-" + m.getPageSetter().pageField());
 		}
 		// fetch: 50 keys per request (the API's limit for normal users)
 		var messagesByWiki = new LinkedHashMap<Config.WikiEntry, Map<String, String>>();
@@ -186,20 +190,33 @@ public class Generator {
 			}
 			messagesByWiki.put(e.getKey(), contents);
 		}
-		// inject: first non-null wins, mirroring the model merge
+		// inject: first non-null wins, mirroring the model merge. $1 in the
+		// apihelp messages is the parameter-prefix placeholder the help
+		// system substitutes; do the same so e.g. "$1pageid" reads "pageid"
 		for (var e : new TreeMap<>(modules).entrySet()) {
 			var m = e.getValue();
 			var msgs = messagesByWiki.get(firstSupportingWiki(cfg, m.getSupportedWikis()));
-			if (msgs != null)
-				m.setDescription(javadocSafe(msgs.get("apihelp-" + e.getKey() + "-summary")));
+			if (msgs != null) {
+				m.setDescription(javadocSafe(substitutePrefix(
+					msgs.get("apihelp-" + e.getKey() + "-summary"), m.getPrefix())));
+				if (m.getPageSetter() != null)
+					m.setPageSetterDescription(flat(javadocSafe(substitutePrefix(
+						msgs.get("apihelp-" + e.getKey() + "-param-" + m.getPageSetter().pageField()),
+						m.getPrefix()))));
+			}
 			for (var p : m.getParameters()) {
 				var pMsgs = messagesByWiki.get(firstSupportingWiki(cfg, p.getSupportedWikis()));
 				if (pMsgs != null)
-					p.setDescription(javadocSafe(
-						pMsgs.get("apihelp-" + e.getKey() + "-param-" + p.getRawName())));
+					p.setDescription(javadocSafe(substitutePrefix(
+						pMsgs.get("apihelp-" + e.getKey() + "-param-" + p.getRawName()), m.getPrefix())));
 				p.extractEnumValueDescriptions();
 			}
 		}
+	}
+
+	/** replaces the apihelp $1 parameter-prefix placeholder */
+	private static String substitutePrefix(String text, String prefix) {
+		return text == null ? null : text.replace("$1", prefix == null ? "" : prefix);
 	}
 
 	private static void addKey(Map<Config.WikiEntry, LinkedHashSet<String>> keysByWiki,
@@ -220,6 +237,11 @@ public class Generator {
 		if (text == null)
 			return null;
 		return StringUtils.trimToNull(text.replace("*/", "* /"));
+	}
+
+	/** collapses to a single line, for use inside an @param tag */
+	private static String flat(String text) {
+		return text == null ? null : text.replaceAll("\\s*\\n\\s*", " ");
 	}
 
 	/**

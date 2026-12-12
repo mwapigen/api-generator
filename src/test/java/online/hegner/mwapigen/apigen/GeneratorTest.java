@@ -88,6 +88,8 @@ class GeneratorTest {
 		assertEquals("Get basic page information.", info.getDescription());
 		// messages that the wiki does not have stay null -> no javadoc
 		assertNull(param(modules.get("main"), "action").getDescription());
+		// the synthetic page parameter's message feeds the create() javadoc
+		assertEquals("Parse the content of this page.", parse.getPageSetterDescription());
 	}
 
 	private static APIParam param(APIModule module, String name) {

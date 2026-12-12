@@ -53,6 +53,9 @@ public class APIModule {
 	private APIParam resultContinueParam;
 	private APIParam resultLimitParam;
 	private PageSetter pageSetter;
+	/** description of the synthetic page parameter, for the create() javadoc */
+	@Setter
+	private String pageSetterDescription;
 
 	/** resolves a module path (e.g. {@code query+info}) to its merged module */
 	public interface Resolver {

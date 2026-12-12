@@ -198,6 +198,11 @@ public class APIParam {
 		}
 	}
 
+	/** the description collapsed to a single line, for use inside an @param tag */
+	public String getFlatDescription() {
+		return description == null ? null : description.replaceAll("\\s*\\n\\s*", " ");
+	}
+
 	// static pure helpers --------------------------------------------------
 
 	/** sanitize a raw parameter name so it is usable as a Java identifier */

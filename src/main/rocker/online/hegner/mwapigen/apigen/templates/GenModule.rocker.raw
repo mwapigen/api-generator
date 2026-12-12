@@ -42,6 +42,17 @@ import @(pkg).common.@(m.getClassPrefix())UserGroup;
 @for((it,ref):m.getReferencedBy()) {, @ref.getJavaModuleType()}
 @{
 
+	@if(m.getRequiredParameters().stream().anyMatch(p->p.getDescription()!=null)
+	|| (m.getPageSetter()!=null && m.getPageSetter().required() && m.getPageSetterDescription()!=null)) {
+	/**
+	@with?(set=m.getPageSetter()) {@if(set.required() && m.getPageSetterDescription()!=null) {
+	 * @@param @set.pageField() @m.getPageSetterDescription()
+	}}
+	@for(param:m.getRequiredParameters()) {@if(param.getDescription()!=null) {
+	 * @@param @param.getSafeName() @param.getFlatDescription()
+	}}
+	 */
+	}
 	public static @m.getJavaName() create(
 		@with?(set=m.getPageSetter()) {@if(set.required()) {
 			@@NonNull @(m.getClassPrefix())ContainsPageRef@if(set.multi()){...} @set.pageField()
