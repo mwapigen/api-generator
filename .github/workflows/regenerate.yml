@@ -76,6 +76,9 @@ jobs:
         run: |
           REPO=${{ steps.detect.outputs.repo }}
           TODAY=$(date +%Y%m%d)
+          # no --skip-compile-check here: the generator clean-compiles the
+          # regenerated client and exits 1 on failure, so a client that
+          # does not build is never committed, tagged or pushed
           java \
             --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED \
             --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED \
@@ -88,8 +91,7 @@ jobs:
             --config configs/${{ matrix.config }}.yaml \
             --out client-clone \
             --date "$TODAY" \
-            --cache-dir .cache/api \
-            --skip-compile-check
+            --cache-dir .cache/api
           (cd client-clone \
             && git add -A \
             && git commit -m "Regenerated for $(date +%F)" \

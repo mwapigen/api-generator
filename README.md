@@ -33,6 +33,11 @@ daily and pushes to the GitHub repo named by the config's `repo:` field
 Change detection regenerates with the committed client version first and
 diffs; a clean diff means nothing changed and nothing is pushed.
 
+Nothing is pushed unless the regenerated client passes a clean
+`mvn compile` — the pipeline never publishes a client that does not
+build. A failed compile check fails the job (the other configs still
+run) and leaves the client repo untouched at its last good version.
+
 Clients are versioned `<generatorVersion>.<yyyyMMdd>`. Dependency updates
 flow in via Dependabot: the generated pom's dependency versions come from
 this repo's pom properties, so a Dependabot bump here propagates to every
