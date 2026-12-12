@@ -161,6 +161,63 @@ class ModelTest {
 			info.getUsergroups().stream().map(APIInfo.APIUserGroup::getWikiName).toList());
 	}
 
+	@Test
+	void toConstNameTransliteratesAndSanitizes() {
+		assertEquals("POKEWIKI", APIInfo.toConstName("pokéwiki"));
+		assertEquals("ZH_CLASSICAL", APIInfo.toConstName("zh-classical"));
+		assertEquals("X_4CHAN", APIInfo.toConstName("4chan"));
+		// symbol-only names fall back to a stable hash-derived constant
+		assertTrue(APIInfo.toConstName("*").matches("X_\\d+"));
+	}
+
+	@Test
+	void interwikiConstNamesDedupedAfterTransliteration() {
+		// "pokewiki" and "pokéwiki" both map to POKEWIKI; the second must
+		// get an _ALT suffix instead of a duplicate enum constant
+		var a = new DTOs.GenAPIInterwiki();
+		a.setPrefix("pokewiki");
+		a.setUrl("https://pokewiki.de/$1");
+		var b = new DTOs.GenAPIInterwiki();
+		b.setPrefix("pokéwiki");
+		b.setUrl("https://pokewiki.de/$1");
+		var pfRes = siteinfo(null);
+		pfRes.getQuery().setInterwikimap(List.of(a));
+		var sfRes = siteinfo(null);
+		sfRes.getQuery().setInterwikimap(List.of(b));
+
+		var info = APIInfo.create(List.of(pf, sf), List.of(pfRes, sfRes));
+		assertEquals(List.of("POKEWIKI", "POKEWIKI_ALT"),
+			info.getInterwikis().stream().map(APIInfo.APIInterwiki::getJavaName).toList());
+	}
+
+	@Test
+	void namespaceSwitchLabelsClaimedCanonicallyFirst() {
+		// ns 14 "Category" (localized "Wikipedia" on PF) and ns 100
+		// canonically named "Wikipedia": the canonical label wins the
+		// fromName-switch, the colliding localized alias is skipped
+		var res1 = siteinfo(null);
+		var cat = new DTOs.GenAPINamespace();
+		cat.setId(14);
+		cat.setCanonical("Category");
+		cat.setName("Wikipedia");
+		res1.getQuery().getNamespaces().put(14, cat);
+		var res2 = siteinfo(null);
+		var wiki = new DTOs.GenAPINamespace();
+		wiki.setId(100);
+		wiki.setCanonical("Wikipedia");
+		wiki.setName("Wikipedia");
+		res2.getQuery().getNamespaces().put(100, wiki);
+
+		var info = APIInfo.create(List.of(pf, sf), List.of(res1, res2));
+		var catNs = info.getNamespaces().getFirst();
+		var wikiNs = info.getNamespaces().getLast();
+		assertEquals("CATEGORY", catNs.getJavaName());
+		assertEquals("WIKIPEDIA", wikiNs.getJavaName());
+		// canonical pass claims "Wikipedia" for ns 100; PF's alias is skipped
+		assertEquals(List.of("Category"), catNs.getSwitchNames());
+		assertEquals(List.of("Wikipedia"), wikiNs.getSwitchNames());
+	}
+
 	private UserGroup userGroup(String name) {
 		var g = new UserGroup();
 		g.setName(name);
@@ -191,6 +248,10 @@ class ModelTest {
 		assertEquals("_continue", APIParam.safeName("continue"));
 		assertEquals("pageid", APIParam.safeName("pageid"));
 		assertEquals("_class", APIParam.safeName("class"));
+		// separator characters camel-case, leading digits get an underscore
+		assertEquals("actionQuery", APIParam.safeName("action-query"));
+		assertEquals("aB", APIParam.safeName("a.b"));
+		assertEquals("_2page", APIParam.safeName("2page"));
 	}
 
 	@Test
@@ -199,6 +260,11 @@ class ModelTest {
 		assertEquals("NOT_1", APIEnumValue.safeName("!1"));
 		assertEquals("V_2", APIEnumValue.safeName("2"));
 		assertEquals("WITH_DASH", APIEnumValue.safeName("with-dash"));
+		// dots and spaces act as separators, "+" becomes _PLUS_
+		assertEquals("SR_EC_NORMALIZED", APIEnumValue.safeName("sr-ec(normalized)"));
+		assertEquals("WITH_DOT", APIEnumValue.safeName("with.dot"));
+		assertEquals("WITH_SPACE", APIEnumValue.safeName("with space"));
+		assertEquals("C_PLUS", APIEnumValue.safeName("c+"));
 	}
 
 	// ---- APIModule.create: merging across wikis ------------------------

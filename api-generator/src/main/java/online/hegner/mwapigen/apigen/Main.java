@@ -60,8 +60,11 @@ public class Main implements Runnable {
 			System.out.println("Compile check...");
 			int code;
 			try {
+				// "clean" is required: generation rewrites every source, and
+				// maven-compiler-plugin's incremental state is unreliable after
+				// a failed run (it may skip compilation of broken output)
 				code = new ProcessBuilder("mvn", "-B", "-f",
-						target.resolve("pom.xml").toString(), "compile")
+						target.resolve("pom.xml").toString(), "clean", "compile")
 					.inheritIO().start().waitFor();
 			} catch (IOException e) {
 				throw new RuntimeException("Failed to launch mvn for compile check", e);

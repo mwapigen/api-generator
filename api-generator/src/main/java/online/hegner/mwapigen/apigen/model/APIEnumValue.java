@@ -48,7 +48,9 @@ public class APIEnumValue {
 		name = name.replace("!", "NOT_").replace("+", "_PLUS_");
 		name = name.replaceAll("[^A-Z_0-9]+", "_");
 		name = name.replaceAll("_+", "_");
-		if (name.equals("_") || name.isEmpty()) {
+		// drop trailing separator noise so "SBHandler+" reads SBHANDLER_PLUS
+		name = name.replaceAll("_+$", "");
+		if (name.isEmpty()) {
 			// keep a stable, readable fallback for symbol-only values
 			name = "V_" + Math.abs(value.hashCode());
 		}

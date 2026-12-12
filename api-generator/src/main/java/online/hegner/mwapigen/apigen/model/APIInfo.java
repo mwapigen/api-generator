@@ -120,29 +120,6 @@ public class APIInfo {
 	 * transliterated, everything else that is not A-Z/0-9 becomes an
 	 * underscore, runs collapse, and a leading digit gets a prefix.
 	 */
-	/**
-	 * Deduplicates the generated enum-constant names across a merged list:
-	 * the first item keeps the plain name, later collisions get an _ALT
-	 * suffix (repeatedly, if needed). Without this, two raw names that map
-	 * to the same constant (e.g. "pokewiki" and "pokéwiki") would produce
-	 * a duplicate enum constant, which javac treats as an enter-phase
-	 * error and then skips annotation processing altogether - breaking
-	 * every lombok class in the generated project.
-	 */
-	private static <T> void dedupeJavaNames(List<T> items,
-			java.util.function.Function<T, String> get,
-			java.util.function.BiConsumer<T, String> set) {
-		var used = new HashSet<String>();
-		for (var item : items) {
-			String name = get.apply(item);
-			String unique = name;
-			while (!used.add(unique))
-				unique += "_ALT";
-			if (!unique.equals(name))
-				set.accept(item, unique);
-		}
-	}
-
 	static String toConstName(String name) {
 		StringBuilder sb = new StringBuilder();
 		for (int i = 0; i < name.length(); i++) {
@@ -168,9 +145,34 @@ public class APIInfo {
 			else sb.append('_');
 		}
 		String n = sb.toString().replaceAll("_+", "_");
+		// drop trailing separator noise (leading underscores may carry meaning)
+		n = n.replaceAll("_+$", "");
 		if (n.isEmpty()) n = "X_" + Math.abs(name.hashCode());
 		if (Character.isDigit(n.charAt(0))) n = "X_" + n;
 		return n;
+	}
+
+	/**
+	 * Deduplicates the generated enum-constant names across a merged list:
+	 * the first item keeps the plain name, later collisions get an _ALT
+	 * suffix (repeatedly, if needed). Without this, two raw names that map
+	 * to the same constant (e.g. "pokewiki" and "pokéwiki") would produce
+	 * a duplicate enum constant, which javac treats as an enter-phase
+	 * error and then skips annotation processing altogether - breaking
+	 * every lombok class in the generated project.
+	 */
+	private static <T> void dedupeJavaNames(List<T> items,
+			java.util.function.Function<T, String> get,
+			java.util.function.BiConsumer<T, String> set) {
+		var used = new HashSet<String>();
+		for (var item : items) {
+			String name = get.apply(item);
+			String unique = name;
+			while (!used.add(unique))
+				unique += "_ALT";
+			if (!unique.equals(name))
+				set.accept(item, unique);
+		}
 	}
 
 	@Getter
@@ -188,8 +190,6 @@ public class APIInfo {
 			prefix = iw.getPrefix();
 			this.wiki = linkWiki(iw, wikis);
 		}
-
-
 
 		/**
 		 * Link the interwiki to one of the configured wikis by comparing the
@@ -232,7 +232,6 @@ public class APIInfo {
 				javaName = "STAR";
 			wikiName = group.getName();
 		}
-
 
 		@Override
 		public int compareTo(APIUserGroup o) {
@@ -293,7 +292,6 @@ public class APIInfo {
 		private static String canonical(DTOs.GenAPINamespace ns) {
 			return StringUtils.defaultIfBlank(ns.getCanonical(), ns.getName());
 		}
-
 
 		public boolean isTalk() {
 			return id > 0 && id % 2 == 1;
