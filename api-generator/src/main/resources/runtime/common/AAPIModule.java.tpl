@@ -1,4 +1,4 @@
-package {{PACKAGE}}.api.model;
+package {{PACKAGE}}.common;
 
 import java.util.function.BinaryOperator;
 import java.util.function.Consumer;
@@ -6,8 +6,8 @@ import java.util.function.Function;
 
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
-import {{PACKAGE}}.{{PREFIX}};
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}QueryTokensType;
+import {{PACKAGE}}.ApiExecutor;
+import {{PACKAGE}}.parameters.{{PREFIX}}QueryTokensType;
 
 public interface AAPIModule {
 
@@ -15,9 +15,9 @@ public interface AAPIModule {
 
 	public Builder builder();
 
-	public java.util.Set<{{PACKAGE}}.Wiki> supportedWikis();
+	public java.util.Set<{{PACKAGE}}.Site> supportedSites();
 
-	public static record RequestContext({{PREFIX}} api, ClassicRequestBuilder req, String paramPrefix, boolean forceNewToken) {
+	public static record RequestContext(ApiExecutor api, ClassicRequestBuilder req, String paramPrefix, boolean forceNewToken) {
 
 		public void addParameter(String key, Object val) {
 			if(val != null)

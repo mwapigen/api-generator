@@ -1,15 +1,15 @@
-package {{PACKAGE}}.api.responses;
+package {{PACKAGE}}.responses;
 
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-import {{PACKAGE}}.api.generated.params.NS;
-import {{PACKAGE}}.api.model.AnyJson;
-import {{PACKAGE}}.api.model.ContainsPageRef;
-import {{PACKAGE}}.api.model.PageRef;
-import {{PACKAGE}}.api.model.PageTitle;
+import {{PACKAGE}}.common.NS;
+import {{PACKAGE}}.common.AnyJson;
+import {{PACKAGE}}.common.ContainsPageRef;
+import {{PACKAGE}}.common.PageRef;
+import {{PACKAGE}}.common.PageTitle;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;

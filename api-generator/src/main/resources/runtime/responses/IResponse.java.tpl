@@ -1,4 +1,4 @@
-package {{PACKAGE}}.api.responses;
+package {{PACKAGE}}.responses;
 
 public interface IResponse<T extends IResponse<T>> {
 

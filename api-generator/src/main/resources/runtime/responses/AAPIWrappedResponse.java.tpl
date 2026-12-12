@@ -1,4 +1,4 @@
-package {{PACKAGE}}.api.responses;
+package {{PACKAGE}}.responses;
 
 import java.util.LinkedHashMap;
 import java.util.List;

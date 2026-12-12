@@ -1,4 +1,4 @@
-package {{PACKAGE}}.api.model;
+package {{PACKAGE}}.common;
 
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;

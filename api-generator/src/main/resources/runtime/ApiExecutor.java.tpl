@@ -13,26 +13,26 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuil
 import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
-import {{PACKAGE}}.Wiki;
-import {{PACKAGE}}.api.generated.{{PREFIX}}Json;
-import {{PACKAGE}}.api.generated.{{PREFIX}}Main;
-import {{PACKAGE}}.api.generated.{{PREFIX}}Query;
-import {{PACKAGE}}.api.generated.{{PREFIX}}QueryTokens;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}JsonFormatversion;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}MainAction.{{PREFIX}}MainActionModule;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}MainErrorformat;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}MainFormat.{{PREFIX}}MainFormatModule;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}QueryTokensType;
-import {{PACKAGE}}.api.model.AAPIExceptions;
-import {{PACKAGE}}.api.model.AAPIExceptions.AAPIException;
-import {{PACKAGE}}.api.model.AAPIExceptions.AAPIMissingPageException;
-import {{PACKAGE}}.api.model.AAPIExceptions.AAPIRuntimeException;
-import {{PACKAGE}}.api.model.AAPIModule;
-import {{PACKAGE}}.api.model.Retry;
-import {{PACKAGE}}.api.model.Retry.RetryException;
-import {{PACKAGE}}.api.responses.AAPIWrappedResponse;
-import {{PACKAGE}}.api.responses.IResponse;
-import {{PACKAGE}}.api.responses.QueryResponse;
+import {{PACKAGE}}.Site;
+import {{PACKAGE}}.endpoints.{{PREFIX}}Json;
+import {{PACKAGE}}.endpoints.{{PREFIX}}Main;
+import {{PACKAGE}}.endpoints.{{PREFIX}}Query;
+import {{PACKAGE}}.endpoints.{{PREFIX}}QueryTokens;
+import {{PACKAGE}}.parameters.{{PREFIX}}JsonFormatversion;
+import {{PACKAGE}}.parameters.{{PREFIX}}MainAction.{{PREFIX}}MainActionModule;
+import {{PACKAGE}}.parameters.{{PREFIX}}MainErrorformat;
+import {{PACKAGE}}.parameters.{{PREFIX}}MainFormat.{{PREFIX}}MainFormatModule;
+import {{PACKAGE}}.parameters.{{PREFIX}}QueryTokensType;
+import {{PACKAGE}}.common.AAPIExceptions;
+import {{PACKAGE}}.common.AAPIExceptions.AAPIException;
+import {{PACKAGE}}.common.AAPIExceptions.AAPIMissingPageException;
+import {{PACKAGE}}.common.AAPIExceptions.AAPIRuntimeException;
+import {{PACKAGE}}.common.AAPIModule;
+import {{PACKAGE}}.common.Retry;
+import {{PACKAGE}}.common.Retry.RetryException;
+import {{PACKAGE}}.responses.AAPIWrappedResponse;
+import {{PACKAGE}}.responses.IResponse;
+import {{PACKAGE}}.responses.QueryResponse;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -45,9 +45,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @RequiredArgsConstructor
-public class {{PREFIX}} {
+public class ApiExecutor {
 
-	private final Wiki wiki;
+	private final Site site;
 	private final String oauthToken;
 
 	private final static CloseableHttpClient client = HttpClients.custom()
@@ -109,14 +109,14 @@ public class {{PREFIX}} {
 		}
 
 		for(var module : action.builder().listModules()) {
-			if(!module.supportedWikis().contains(wiki))
-				throw new UnsupportedEndpointException(module.getClass().getSimpleName(), wiki);
+			if(!module.supportedSites().contains(site))
+				throw new UnsupportedEndpointException(module.getClass().getSimpleName(), site);
 		}
 
 		AtomicBoolean forceNewToken = new AtomicBoolean(false);
 		Callable<RawRequestResult> act = () -> {
 			var request = (action.builder().requiresPost()?ClassicRequestBuilder.post():ClassicRequestBuilder.get())
-					.setUri(wiki.getApiURL())
+					.setUri(site.getApiURL())
 					.setCharset(StandardCharsets.UTF_8)
 					.setHeader("Authorization", "Bearer "+oauthToken);
 			var main ={{PREFIX}}Main.create().action(action)
@@ -212,12 +212,12 @@ public class {{PREFIX}} {
 	@Getter
 	public static class UnsupportedEndpointException extends AAPIRuntimeException {
 		private final String module;
-		private final Wiki wiki;
+		private final Site site;
 
-		public UnsupportedEndpointException(String module, Wiki wiki) {
-			super("Module "+module+" is not supported by wiki "+wiki);
+		public UnsupportedEndpointException(String module, Site site) {
+			super("Module "+module+" is not supported by site "+site);
 			this.module = module;
-			this.wiki = wiki;
+			this.site = site;
 		}
 	}
 }

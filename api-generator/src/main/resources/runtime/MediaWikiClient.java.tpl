@@ -1,34 +1,34 @@
 package {{PACKAGE}};
 
-import {{PACKAGE}}.Wiki;
-import {{PACKAGE}}.{{PREFIX}}.RequestResult;
-import {{PACKAGE}}.api.generated.{{PREFIX}}Edit;
-import {{PACKAGE}}.api.generated.{{PREFIX}}Parse;
-import {{PACKAGE}}.api.generated.{{PREFIX}}Query;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}EditContentmodel;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}MainAction.{{PREFIX}}MainActionModule;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}ParseProp;
-import {{PACKAGE}}.api.generated.params.{{PREFIX}}QueryProp.{{PREFIX}}QueryPropModule;
-import {{PACKAGE}}.api.model.AAPIExceptions.AAPIMissingPageException;
-import {{PACKAGE}}.api.model.ContainsPageRef;
-import {{PACKAGE}}.api.responses.EditResponse;
-import {{PACKAGE}}.api.responses.IResponse;
-import {{PACKAGE}}.api.responses.ParseResponse;
-import {{PACKAGE}}.api.responses.QueryResponse;
-import {{PACKAGE}}.api.responses.QueryResponse.QRPage;
+import {{PACKAGE}}.Site;
+import {{PACKAGE}}.ApiExecutor.RequestResult;
+import {{PACKAGE}}.endpoints.{{PREFIX}}Edit;
+import {{PACKAGE}}.endpoints.{{PREFIX}}Parse;
+import {{PACKAGE}}.endpoints.{{PREFIX}}Query;
+import {{PACKAGE}}.parameters.{{PREFIX}}EditContentmodel;
+import {{PACKAGE}}.parameters.{{PREFIX}}MainAction.{{PREFIX}}MainActionModule;
+import {{PACKAGE}}.parameters.{{PREFIX}}ParseProp;
+import {{PACKAGE}}.parameters.{{PREFIX}}QueryProp.{{PREFIX}}QueryPropModule;
+import {{PACKAGE}}.common.AAPIExceptions.AAPIMissingPageException;
+import {{PACKAGE}}.common.ContainsPageRef;
+import {{PACKAGE}}.responses.EditResponse;
+import {{PACKAGE}}.responses.IResponse;
+import {{PACKAGE}}.responses.ParseResponse;
+import {{PACKAGE}}.responses.QueryResponse;
+import {{PACKAGE}}.responses.QueryResponse.QRPage;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.databind.JavaType;
 
 @Slf4j
-public class MWApi {
+public class MediaWikiClient {
 
 	@Getter
 	private final String botname;
-	private final {{PREFIX}} api;
+	private final ApiExecutor executor;
 
-	public MWApi(Wiki wiki, String botname, String oauthToken) {
-		this.api = new {{PREFIX}}(wiki, oauthToken);
+	public MediaWikiClient(Site site, String botname, String oauthToken) {
+		this.executor = new ApiExecutor(site, oauthToken);
 		this.botname = botname;
 	}
 
@@ -37,7 +37,7 @@ public class MWApi {
 				.prop({{PREFIX}}ParseProp.WIKITEXT)
 				.page(page);
 
-		return api.run(q, ParseResponse.class).getWikitext();
+		return executor.run(q, ParseResponse.class).getWikitext();
 	}
 
 	public boolean exists(ContainsPageRef page) {
@@ -46,7 +46,7 @@ public class MWApi {
 		var q = {{PREFIX}}Query.create()
 			.titles(page);
 
-		var resp = api.run(q, QueryResponse.class);
+		var resp = executor.run(q, QueryResponse.class);
 		if(resp.getPages().isEmpty()) return false;
 		return !Boolean.TRUE.equals(resp.getPages().getFirst().getMissing());
 	}
@@ -56,7 +56,7 @@ public class MWApi {
 				.prop(props)
 				.titles(page);
 
-		var resp = api.run(q, QueryResponse.class);
+		var resp = executor.run(q, QueryResponse.class);
 		return resp.getPages().getFirst();
 	}
 
@@ -71,14 +71,14 @@ public class MWApi {
 				.bot(true)
 				.contentmodel(contentModel)
 				.summary(botname+": "+reason);
-		return api.run(q, EditResponse.class);
+		return executor.run(q, EditResponse.class);
 	}
 
 	public <T extends IResponse<T>> T run({{PREFIX}}MainActionModule action, Class<T> type) {
-		return api.run(action, type);
+		return executor.run(action, type);
 	}
 
 	public <T> RequestResult<T> complexRun({{PREFIX}}MainActionModule action, String mappedField, JavaType type) {
-		return api.complexRun(action, mappedField, type);
+		return executor.complexRun(action, mappedField, type);
 	}
 }

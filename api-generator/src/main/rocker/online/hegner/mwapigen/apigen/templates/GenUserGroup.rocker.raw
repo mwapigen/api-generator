@@ -3,13 +3,13 @@
 
 @args(APIInfo info, String pkg)
 
-package @(pkg).api.generated.params;
+package @(pkg).common;
 
 import com.fasterxml.jackson.annotation.JsonValue;
 
 import lombok.RequiredArgsConstructor;
 import lombok.Getter;
-import @(pkg).Wiki;
+import @(pkg).Site;
 
 @@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum UserGroup {
 	@for((it,iw):info.getUsergroups()) {

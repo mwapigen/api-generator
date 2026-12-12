@@ -1,6 +1,6 @@
-package {{PACKAGE}}.api.responses;
+package {{PACKAGE}}.responses;
 
-import {{PACKAGE}}.api.model.AnyJson;
+import {{PACKAGE}}.common.AnyJson;
 import lombok.Getter;
 import lombok.Setter;
 

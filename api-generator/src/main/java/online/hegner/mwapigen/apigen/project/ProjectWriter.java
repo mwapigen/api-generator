@@ -26,8 +26,8 @@ import online.hegner.mwapigen.apigen.templates.GenModule;
 import online.hegner.mwapigen.apigen.templates.GenNS;
 import online.hegner.mwapigen.apigen.templates.GenParam;
 import online.hegner.mwapigen.apigen.templates.GenReadme;
+import online.hegner.mwapigen.apigen.templates.GenSite;
 import online.hegner.mwapigen.apigen.templates.GenUserGroup;
-import online.hegner.mwapigen.apigen.templates.GenWiki;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -61,17 +61,17 @@ public class ProjectWriter {
 	 * runtime templates themselves change.
 	 */
 	private static final List<String> RUNTIME_TEMPLATES = List.of(
-		"runtime/AAPI.java.tpl",
-		"runtime/MWApi.java.tpl",
-		"runtime/model/AAPIExceptions.java.tpl",
-		"runtime/model/AAPIModule.java.tpl",
-		"runtime/model/AAPISubmodule.java.tpl",
-		"runtime/model/AAPITokenModule.java.tpl",
-		"runtime/model/AnyJson.java.tpl",
-		"runtime/model/ContainsPageRef.java.tpl",
-		"runtime/model/PageRef.java.tpl",
-		"runtime/model/PageTitle.java.tpl",
-		"runtime/model/Retry.java.tpl",
+		"runtime/ApiExecutor.java.tpl",
+		"runtime/MediaWikiClient.java.tpl",
+		"runtime/common/AAPIExceptions.java.tpl",
+		"runtime/common/AAPIModule.java.tpl",
+		"runtime/common/AAPISubmodule.java.tpl",
+		"runtime/common/AAPITokenModule.java.tpl",
+		"runtime/common/AnyJson.java.tpl",
+		"runtime/common/ContainsPageRef.java.tpl",
+		"runtime/common/PageRef.java.tpl",
+		"runtime/common/PageTitle.java.tpl",
+		"runtime/common/Retry.java.tpl",
 		"runtime/responses/AAPIWrappedResponse.java.tpl",
 		"runtime/responses/DeleteResponse.java.tpl",
 		"runtime/responses/EditResponse.java.tpl",
@@ -122,12 +122,11 @@ public class ProjectWriter {
 		Files.createDirectories(pkgDir);
 
 		// static runtime classes: substituted, NOT formatted (pre-formatted).
-		// The model/ and responses/ subdirectories belong under api/ to match
-		// their {{PACKAGE}}.api.model / .api.responses package declarations.
+		// The resource subdirectories map 1:1 to the output packages
+		// (common/, responses/); ApiExecutor and MediaWikiClient land in the
+		// root package next to the generated Site enum.
 		for (var tpl : RUNTIME_TEMPLATES) {
 			var rel = tpl.substring("runtime/".length()).replace(".tpl", "");
-			if (rel.startsWith("model/") || rel.startsWith("responses/"))
-				rel = "api/" + rel;
 			var target = pkgDir.resolve(rel);
 			Files.createDirectories(target.getParent());
 			Files.writeString(target,
@@ -136,24 +135,28 @@ public class ProjectWriter {
 
 		// generated enums and modules: rendered + formatted. The templates
 		// take the ROOT package and emit their own package declarations
-		// (modules in <pkg>.api.generated, params/NS/Interwiki/UserGroup in
-		// <pkg>.api.generated.params, Wiki in <pkg>).
-		var paramsDir = pkgDir.resolve("api/generated/params/");
+		// (modules in <pkg>.endpoints, parameter enums in <pkg>.parameters,
+		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>).
+		var paramsDir = pkgDir.resolve("parameters/");
 		Files.createDirectories(paramsDir);
-		writeFormatted(paramsDir.resolve("NS.java"),
+		var commonDir = pkgDir.resolve("common/");
+		Files.createDirectories(commonDir);
+		var endpointsDir = pkgDir.resolve("endpoints/");
+		Files.createDirectories(endpointsDir);
+		writeFormatted(commonDir.resolve("NS.java"),
 			GenNS.template(info, pkg));
-		writeFormatted(paramsDir.resolve("Interwiki.java"),
+		writeFormatted(commonDir.resolve("Interwiki.java"),
 			GenInterwiki.template(info, pkg));
-		writeFormatted(paramsDir.resolve("UserGroup.java"),
+		writeFormatted(commonDir.resolve("UserGroup.java"),
 			GenUserGroup.template(info, pkg));
-		writeFormatted(pkgDir.resolve("Wiki.java"),
-			GenWiki.template(cfg, pkg));
+		writeFormatted(pkgDir.resolve("Site.java"),
+			GenSite.template(cfg, pkg));
 
 		// sorted module paths for deterministic output (Part 2 hardens this,
 		// but the writer does it right from the start)
 		var sorted = new TreeMap<>(modules);
 		for (var m : sorted.values()) {
-			writeFormatted(pkgDir.resolve("api/generated/" + m.getJavaName() + ".java"),
+			writeFormatted(endpointsDir.resolve(m.getJavaName() + ".java"),
 				GenModule.template(m, pkg));
 			for (var p : m.getParameters()) {
 				if (p.requiresEnum())

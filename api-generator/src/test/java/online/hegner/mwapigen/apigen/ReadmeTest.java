@@ -25,7 +25,7 @@ class ReadmeTest {
 				"1.0.0.20261210")
 			.render(StringBuilderOutput.FACTORY).toString();
 		assertTrue(readme.contains("OAuthConsumerRegistration"), "bot setup section");
-		assertTrue(readme.contains("MWApi("), "usage example");
+		assertTrue(readme.contains("MediaWikiClient("), "usage example");
 		assertTrue(readme.contains("online.hegner.mwapigen:testwiki-api:1.0.0.20261210"),
 			"coordinates with version");
 		assertTrue(readme.contains("UnsupportedEndpointException"), "endpoint restriction note");

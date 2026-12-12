@@ -1,8 +1,7 @@
-package {{PACKAGE}}.api.model;
+package {{PACKAGE}}.common;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 
-import {{PACKAGE}}.api.generated.params.NS;
 import lombok.AccessLevel;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;

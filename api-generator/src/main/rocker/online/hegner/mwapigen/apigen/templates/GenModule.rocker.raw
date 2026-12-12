@@ -3,7 +3,7 @@
 @import org.apache.commons.lang3.StringUtils
 
 @args(APIModule m, String pkg)
-package @(pkg).api.generated;
+package @(pkg).endpoints;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -16,27 +16,26 @@ import lombok.NonNull;
 
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
-import @(pkg).Wiki;
-import @(pkg).api.model.AAPIModule;
-import @(pkg).api.model.AAPIModule.RequestContext;
-import @(pkg).api.model.AAPISubmodule;
-import @(pkg).api.model.AAPITokenModule;
-import @(pkg).api.model.ContainsPageRef;
-import @(pkg).@(m.getClassPrefix());
-import @(pkg).api.generated.params.@(m.getClassPrefix())QueryTokensType;
-import @(pkg).api.generated.params.NS;
-import @(pkg).api.generated.params.UserGroup;
+import @(pkg).Site;
+import @(pkg).common.AAPIModule;
+import @(pkg).common.AAPIModule.RequestContext;
+import @(pkg).common.AAPISubmodule;
+import @(pkg).common.AAPITokenModule;
+import @(pkg).common.ContainsPageRef;
+import @(pkg).parameters.@(m.getClassPrefix())QueryTokensType;
+import @(pkg).common.NS;
+import @(pkg).common.UserGroup;
 @for(param:m.getParameters()) {
 	@if(param.requiresEnum()) {
-		import @(pkg).api.generated.params.@param.getJavaType();
+		import @(pkg).parameters.@param.getJavaType();
 		@if(param.isSubmodule()) {
-			import @(pkg).api.generated.params.@(param.getJavaType()).@param.getJavaModuleType();
-			import @(pkg).api.generated.params.@(param.getJavaType()).@param.getJavaSubmoduleType();
+			import @(pkg).parameters.@(param.getJavaType()).@param.getJavaModuleType();
+			import @(pkg).parameters.@(param.getJavaType()).@param.getJavaSubmoduleType();
 		}
 	}
 }
 @for((it,ref):m.getReferencedBy()) {
-	import @(pkg).api.generated.params.@(ref.getJavaType()).@ref.getJavaModuleType();
+	import @(pkg).parameters.@(ref.getJavaType()).@ref.getJavaModuleType();
 }
 
 
@@ -148,8 +147,8 @@ public class @m.getJavaName() implements AAPIModule
 	}
 
 	@@Override@(\n)
-	public java.util.Set<Wiki> supportedWikis() @{
-		return java.util.Set.of(@for((it,w):m.getSupportedWikis()) {@if(!it.first()){, }Wiki.@w.name()});
+	public java.util.Set<Site> supportedSites() @{
+		return java.util.Set.of(@for((it,w):m.getSupportedWikis()) {@if(!it.first()){, }Site.@w.name()});
 	@}
 
 	public String toString() @{

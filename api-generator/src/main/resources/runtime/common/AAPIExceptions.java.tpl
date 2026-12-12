@@ -1,10 +1,10 @@
-package {{PACKAGE}}.api.model;
+package {{PACKAGE}}.common;
 
 import java.io.IOException;
 import java.util.List;
 
-import {{PACKAGE}}.api.responses.AAPIWrappedResponse.AAPIError;
-import {{PACKAGE}}.api.responses.IResponse;
+import {{PACKAGE}}.responses.AAPIWrappedResponse.AAPIError;
+import {{PACKAGE}}.responses.IResponse;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.StandardException;

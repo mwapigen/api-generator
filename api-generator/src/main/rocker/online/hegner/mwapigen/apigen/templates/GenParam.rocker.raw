@@ -3,19 +3,19 @@
 
 @args(APIParam p, String pkg)
 
-package @(pkg).api.generated.params;
+package @(pkg).parameters;
 
 
 import com.fasterxml.jackson.annotation.JsonValue;
-import @(pkg).api.model.AAPIModule;
-import @(pkg).api.model.AAPISubmodule;
+import @(pkg).common.AAPIModule;
+import @(pkg).common.AAPISubmodule;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 @for((it,v):p.getEnumValues()) {@if(p.isSubmodule()) {
-import @(pkg).api.generated.@v.getReferencedModule().getJavaName();
+import @(pkg).endpoints.@v.getReferencedModule().getJavaName();
 }}
 
 @if(p.getDescription()!=null) {/**@p.getDescription()*/}

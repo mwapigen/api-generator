@@ -1,4 +1,4 @@
-package {{PACKAGE}}.api.model;
+package {{PACKAGE}}.common;
 
 public interface AAPITokenModule {
 

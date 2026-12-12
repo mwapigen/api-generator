@@ -1,13 +1,13 @@
-package {{PACKAGE}}.api.responses;
+package {{PACKAGE}}.responses;
 
 import java.time.Instant;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-import {{PACKAGE}}.api.model.AAPIExceptions;
-import {{PACKAGE}}.api.model.AnyJson;
-import {{PACKAGE}}.api.model.ContainsPageRef;
-import {{PACKAGE}}.api.model.PageRef;
+import {{PACKAGE}}.common.AAPIExceptions;
+import {{PACKAGE}}.common.AnyJson;
+import {{PACKAGE}}.common.ContainsPageRef;
+import {{PACKAGE}}.common.PageRef;
 import lombok.Getter;
 import lombok.Setter;
 

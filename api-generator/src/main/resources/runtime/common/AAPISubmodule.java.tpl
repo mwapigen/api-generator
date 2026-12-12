@@ -1,4 +1,4 @@
-package {{PACKAGE}}.api.model;
+package {{PACKAGE}}.common;
 
 import lombok.EqualsAndHashCode;
 import lombok.Getter;

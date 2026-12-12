@@ -3,8 +3,8 @@
 Generates standalone Maven client libraries for MediaWiki APIs from a YAML
 config listing the wikis to cover (`configs/*.yaml`). One run fetches
 paraminfo/siteinfo from every configured wiki, merges them into a single
-typed client, and writes a complete Maven project — per-wiki endpoint
-support is enforced at runtime via `supportedWikis()`.
+typed client, and writes a complete Maven project — per-site endpoint
+support is enforced at runtime via `supportedSites()`.
 
 ```
 mvn -B package -DskipTests

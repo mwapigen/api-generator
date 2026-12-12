@@ -1,10 +1,8 @@
-package {{PACKAGE}}.api.model;
+package {{PACKAGE}}.common;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
-import {{PACKAGE}}.api.generated.params.Interwiki;
-import {{PACKAGE}}.api.generated.params.NS;
 import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
