@@ -15,7 +15,7 @@ import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 @for((it,v):p.getEnumValues()) {@if(p.isSubmodule()) {
-import @(pkg).endpoints.@v.getReferencedModule().getJavaName();}}
+import @(pkg).modules.@v.getReferencedModule().getJavaName();}}
 
 @if(p.getDescription()!=null) {/**@p.getDescription()*/}
 @@Getter

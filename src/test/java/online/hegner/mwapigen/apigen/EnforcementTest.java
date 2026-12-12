@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 
 /**
- * Verifies the per-wiki endpoint enforcement end to end (Part 2 Task 12):
+ * Verifies the per-site module enforcement end to end (Part 2 Task 12):
  * the runtime executor template must check {@code supportedSites()} and
  * throw the typed exception, the module template must render the support
  * set, and generated module classes must actually contain it — including
@@ -26,7 +26,7 @@ class EnforcementTest {
 	void runtimeTemplateContainsCheck() throws Exception {
 		var aapi = Files.readString(RUNTIME_AAPI);
 		assertTrue(aapi.contains("supportedSites"), "executor must check supportedSites");
-		assertTrue(aapi.contains("UnsupportedEndpointException"), "executor must throw typed exception");
+		assertTrue(aapi.contains("UnsupportedModuleException"), "executor must throw typed exception");
 	}
 
 	@Test
@@ -40,7 +40,7 @@ class EnforcementTest {
 	void generatedModuleHasSupportSet() throws Exception {
 		// uses output/ from an acceptance run (Part 1 Task 10)
 		var query = Path.of("output", "ttrpghistory", "src", "main", "java",
-			"online", "hegner", "mwapigen", "ttrpghistory", "endpoints", "AAPIQuery.java");
+			"online", "hegner", "mwapigen", "ttrpghistory", "modules", "AAPIQuery.java");
 		assertTrue(Files.exists(query), "run the generator first (Part 1 Task 10)");
 		var src = Files.readString(query);
 		var matcher = Pattern.compile("supportedSites\\(\\)\\s*\\{[^}]*\\}").matcher(src);
@@ -55,7 +55,7 @@ class EnforcementTest {
 	void singleWikiModuleRendersOneElementSet() throws Exception {
 		// AAPIPagetriageaction exists only on EN in the wikipedia config
 		var module = Path.of("output", "wikipedia", "src", "main", "java",
-			"online", "hegner", "mwapigen", "wikipedia", "endpoints", "AAPIPagetriageaction.java");
+			"online", "hegner", "mwapigen", "wikipedia", "modules", "AAPIPagetriageaction.java");
 		assertTrue(Files.exists(module), "run the wikipedia generator first (Part 1 Task 10)");
 		var src = Files.readString(module);
 		var matcher = Pattern.compile("supportedSites\\(\\)\\s*\\{[^}]*\\}").matcher(src);

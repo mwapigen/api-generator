@@ -148,14 +148,14 @@ public class ProjectWriter {
 
 		// generated enums and modules: rendered + formatted. The templates
 		// take the ROOT package and emit their own package declarations
-		// (modules in <pkg>.endpoints, parameter enums in <pkg>.parameters,
+		// (modules in <pkg>.modules, parameter enums in <pkg>.parameters,
 		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>).
 		var paramsDir = pkgDir.resolve("parameters/");
 		Files.createDirectories(paramsDir);
 		var commonDir = pkgDir.resolve("common/");
 		Files.createDirectories(commonDir);
-		var endpointsDir = pkgDir.resolve("endpoints/");
-		Files.createDirectories(endpointsDir);
+		var modulesDir = pkgDir.resolve("modules/");
+		Files.createDirectories(modulesDir);
 		writeFormatted(commonDir.resolve("NS.java"),
 			GenNS.template(info, pkg));
 		writeFormatted(commonDir.resolve("Interwiki.java"),
@@ -169,7 +169,7 @@ public class ProjectWriter {
 		// but the writer does it right from the start)
 		var sorted = new TreeMap<>(modules);
 		for (var m : sorted.values()) {
-			writeFormatted(endpointsDir.resolve(m.getJavaName() + ".java"),
+			writeFormatted(modulesDir.resolve(m.getJavaName() + ".java"),
 				GenModule.template(m, pkg));
 			for (var p : m.getParameters()) {
 				if (p.requiresEnum())

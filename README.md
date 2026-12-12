@@ -3,7 +3,7 @@
 Generates standalone Maven client libraries for MediaWiki APIs from a YAML
 config listing the wikis to cover (`configs/*.yaml`). One run fetches
 paraminfo/siteinfo from every configured wiki, merges them into a single
-typed client, and writes a complete Maven project — per-site endpoint
+typed client, and writes a complete Maven project — per-site module
 support is enforced at runtime via `supportedSites()`. Design doc:
 `docs/superpowers/specs/2026-12-10-mediawiki-api-generator-design.md`.
 

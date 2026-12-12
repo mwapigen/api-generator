@@ -14,10 +14,10 @@ import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
 import {{PACKAGE}}.Site;
-import {{PACKAGE}}.endpoints.{{PREFIX}}Json;
-import {{PACKAGE}}.endpoints.{{PREFIX}}Main;
-import {{PACKAGE}}.endpoints.{{PREFIX}}Query;
-import {{PACKAGE}}.endpoints.{{PREFIX}}QueryTokens;
+import {{PACKAGE}}.modules.{{PREFIX}}Json;
+import {{PACKAGE}}.modules.{{PREFIX}}Main;
+import {{PACKAGE}}.modules.{{PREFIX}}Query;
+import {{PACKAGE}}.modules.{{PREFIX}}QueryTokens;
 import {{PACKAGE}}.parameters.{{PREFIX}}JsonFormatversion;
 import {{PACKAGE}}.parameters.{{PREFIX}}MainAction.{{PREFIX}}MainActionModule;
 import {{PACKAGE}}.parameters.{{PREFIX}}MainErrorformat;
@@ -110,7 +110,7 @@ public class ApiExecutor {
 
 		for(var module : action.builder().listModules()) {
 			if(!module.supportedSites().contains(site))
-				throw new UnsupportedEndpointException(module.getClass().getSimpleName(), site);
+				throw new UnsupportedModuleException(module.getClass().getSimpleName(), site);
 		}
 
 		AtomicBoolean forceNewToken = new AtomicBoolean(false);
@@ -210,11 +210,11 @@ public class ApiExecutor {
 	}
 
 	@Getter
-	public static class UnsupportedEndpointException extends AAPIRuntimeException {
+	public static class UnsupportedModuleException extends AAPIRuntimeException {
 		private final String module;
 		private final Site site;
 
-		public UnsupportedEndpointException(String module, Site site) {
+		public UnsupportedModuleException(String module, Site site) {
 			super("Module "+module+" is not supported by site "+site);
 			this.module = module;
 			this.site = site;

@@ -2,9 +2,9 @@ package {{PACKAGE}};
 
 import {{PACKAGE}}.Site;
 import {{PACKAGE}}.ApiExecutor.RequestResult;
-import {{PACKAGE}}.endpoints.{{PREFIX}}Edit;
-import {{PACKAGE}}.endpoints.{{PREFIX}}Parse;
-import {{PACKAGE}}.endpoints.{{PREFIX}}Query;
+import {{PACKAGE}}.modules.{{PREFIX}}Edit;
+import {{PACKAGE}}.modules.{{PREFIX}}Parse;
+import {{PACKAGE}}.modules.{{PREFIX}}Query;
 import {{PACKAGE}}.parameters.{{PREFIX}}EditContentmodel;
 import {{PACKAGE}}.parameters.{{PREFIX}}MainAction.{{PREFIX}}MainActionModule;
 import {{PACKAGE}}.parameters.{{PREFIX}}ParseProp;

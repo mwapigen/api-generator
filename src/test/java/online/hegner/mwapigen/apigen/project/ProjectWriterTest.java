@@ -121,8 +121,8 @@ class ProjectWriterTest {
 			.startsWith("package online.hegner.mwapigen.testwiki.common;"));
 		assertTrue(Files.exists(pkgDir.resolve("common/Interwiki.java")));
 		assertTrue(Files.exists(pkgDir.resolve("common/UserGroup.java")));
-		var module = Files.readString(pkgDir.resolve("endpoints/MWQueryInfo.java"));
-		assertTrue(module.startsWith("package online.hegner.mwapigen.testwiki.endpoints;"));
+		var module = Files.readString(pkgDir.resolve("modules/MWQueryInfo.java"));
+		assertTrue(module.startsWith("package online.hegner.mwapigen.testwiki.modules;"));
 		assertFalse(module.contains("{{"));
 		// enum parameter of the module
 		var enumSrc = Files.readString(pkgDir.resolve("parameters/MWQueryInfoProp.java"));
@@ -134,7 +134,7 @@ class ProjectWriterTest {
 		assertTrue(readme.contains("online.hegner.mwapigen:testwiki-api:"));
 		assertTrue(readme.contains("| PF | https://pathfinderwiki.com/w/api.php |"));
 		assertTrue(readme.contains("new MediaWikiClient(Site.PF, \"MyBot\", accessToken)"));
-		assertTrue(readme.contains("UnsupportedEndpointException"));
+		assertTrue(readme.contains("UnsupportedModuleException"));
 		// total file count: 19 runtime + Site + 3 siteinfo enums + module + its param enum
 		assertEquals(25, countFiles(outDir, "src/main/java"));
 	}
