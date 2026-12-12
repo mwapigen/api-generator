@@ -35,9 +35,9 @@ import @(pkg).common.UserGroup;
 	import @(pkg).parameters.@(ref.getJavaType()).@ref.getJavaModuleType();}
 
 
-/** @m.getDescription()
+@if(m.getDescription()!=null) {/** @m.getDescription()
 */
-public class @m.getJavaName() implements AAPIModule
+}public class @m.getJavaName() implements AAPIModule
 @if(m.getOptionalParameters().stream().anyMatch(p->p.isToken())) {, AAPITokenModule}
 @for((it,ref):m.getReferencedBy()) {, @ref.getJavaModuleType()}
 @{
@@ -86,8 +86,9 @@ public class @m.getJavaName() implements AAPIModule
 
 	@for(param:m.getParameters()) {
 		@if(!param.isRequired()){
-			/**@param.getDescription()
+			@if(param.getDescription()!=null) {/**@param.getDescription()
 			*/
+			}
 			public @m.getJavaName() @param.getSafeName()(@param.getJavaParamValueType() @param.getSafeName()) @{
 				this.@param.getSafeName() =
 				@if(param.isMulti()) {List.of(}
@@ -100,8 +101,9 @@ public class @m.getJavaName() implements AAPIModule
 			@}
 
 			@if(param.isMulti()) {
-				/**@param.getDescription()
+				@if(param.getDescription()!=null) {/**@param.getDescription()
 				*/
+				}
 				public @m.getJavaName() @param.getSafeName()(@param.getJavaParamValueType()... @param.getSafeName()) @{
 					this.@param.getSafeName() =
 					@if(param.isSubmodule()) {@(param.getJavaType()).createSubmodule(}
@@ -113,8 +115,9 @@ public class @m.getJavaName() implements AAPIModule
 			}
 		}
 
-		/**@param.getDescription()
+		@if(param.getDescription()!=null) {/**@param.getDescription()
 		*/
+		}
 		public @param.getJavaValueType() get@StringUtils.capitalize(param.getSafeName())() @{
 			return this.@param.getSafeName();
 		@}

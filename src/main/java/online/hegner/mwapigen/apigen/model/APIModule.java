@@ -9,6 +9,8 @@ import java.util.Set;
 
 import com.google.common.base.CaseFormat;
 
+import org.apache.commons.lang3.StringUtils;
+
 import online.hegner.mwapigen.apigen.Config;
 import online.hegner.mwapigen.apigen.fetch.DTOs;
 import lombok.Getter;
@@ -92,7 +94,7 @@ public class APIModule {
 				continue;
 			r.path = m.getPath();
 			if (r.description == null)
-				r.description = m.getDescription();
+				r.description = StringUtils.trimToNull(m.getDescription());
 			if (r.prefix == null)
 				r.prefix = m.getPrefix() != null ? m.getPrefix() : "";
 			r.mustbeposted |= m.isMustbeposted();

@@ -69,7 +69,7 @@ public class APIParam {
 			var source = e.getValue();
 			r.supportedWikis.add(new WikiName(e.getKey().name()));
 			if (r.description == null)
-				r.description = source.getDescription();
+				r.description = StringUtils.trimToNull(source.getDescription());
 			multi |= source.isMulti();
 			required |= source.isRequired();
 			if (source.getType() != null)
@@ -157,7 +157,7 @@ public class APIParam {
 					.matcher(descr);
 				if (!mat.find())
 					return;
-				v.setDescription(mat.group("cnt"));
+				v.setDescription(StringUtils.trimToNull(mat.group("cnt")));
 				r.description = StringUtils.trimToNull(descr.substring(0, mat.start()) + descr.substring(mat.end()));
 			});
 		}
