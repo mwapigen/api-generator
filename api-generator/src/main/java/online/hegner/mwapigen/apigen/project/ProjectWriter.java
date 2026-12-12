@@ -163,11 +163,12 @@ public class ProjectWriter {
 		}
 
 		// README: rendered markdown, NOT formatted (and not whitespace-collapsed;
-		// the post-processor skips GenReadme)
+		// the post-processor skips GenReadme). Rocker emits the newline after
+		// the @args line, so strip the leading blank lines it produces.
 		Files.writeString(outDir.resolve("README.md"),
 			GenReadme.template(cfg, pkg, version)
 				.render(StringBuilderOutput.FACTORY)
-				.toString());
+				.toString().stripLeading());
 	}
 
 	private void writeFormatted(Path target, com.fizzed.rocker.RockerModel model)

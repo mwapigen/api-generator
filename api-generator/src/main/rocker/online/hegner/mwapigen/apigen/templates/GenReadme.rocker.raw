@@ -14,7 +14,6 @@ a wiki that does not support it.
 |------|---------|
 @for(w:cfg.wikis()) {| @(w.name()) | @(w.url()) |
 }
-
 ## Installation
 
 The artifact is published to the repository configured for this project. Add it to

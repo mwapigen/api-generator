@@ -129,7 +129,8 @@ class ProjectWriterTest {
 		assertTrue(enumSrc.startsWith("package online.hegner.mwapigen.testwiki.api.generated.params;"));
 		// README
 		var readme = Files.readString(outDir.resolve("README.md"));
-		assertTrue(readme.contains("# testwiki MediaWiki API Client"));
+		assertTrue(readme.startsWith("# testwiki MediaWiki API Client"),
+			"README must start with the heading (leading newline stripped)");
 		assertTrue(readme.contains("online.hegner.mwapigen:testwiki-api:"));
 		assertTrue(readme.contains("| PF | https://pathfinderwiki.com/w/api.php |"));
 		assertTrue(readme.contains("new MWApi(Wiki.PF, \"MyBot\", accessToken, accessSecret)"));
