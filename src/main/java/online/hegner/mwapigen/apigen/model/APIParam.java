@@ -15,6 +15,7 @@ import online.hegner.mwapigen.apigen.fetch.DTOs.GenAPIParameter;
 import online.hegner.mwapigen.apigen.fetch.DTOs.GenAPIParameter.GenAPIParameterType;
 import online.hegner.mwapigen.apigen.fetch.DTOs.GenAPIParameter.GenAPITokenType;
 import lombok.Getter;
+import lombok.Setter;
 
 /**
  * One API parameter of a module, merged across all wikis that have the module.
@@ -43,6 +44,7 @@ public class APIParam {
 	private GenAPITokenType tokentype;
 	private Long highmax;
 	private String submoduleparamprefix;
+	@Setter
 	private String description;
 	/** merged submodules map: enum value → module path (union across wikis) */
 	private Map<String, String> submodules;
@@ -153,19 +155,7 @@ public class APIParam {
 			});
 
 			// improve enum value descriptions from the parameter description
-			r.enumValues.forEach(v -> {
-				var descr = r.getDescription();
-				if (descr == null)
-					return;
-				var mat = Pattern
-					.compile("<dt><span[^>]*>(<a [^>]*>)?" + Pattern.quote(v.getValue())
-						+ "(</a>)?</span></dt>\n<dd>(?<cnt>.*?)</dd>\n?")
-					.matcher(descr);
-				if (!mat.find())
-					return;
-				v.setDescription(StringUtils.trimToNull(mat.group("cnt")));
-				r.description = StringUtils.trimToNull(descr.substring(0, mat.start()) + descr.substring(mat.end()));
-			});
+			r.extractEnumValueDescriptions();
 		}
 
 		return r;
@@ -180,6 +170,32 @@ public class APIParam {
 			return GenAPIParameterType.ENUM;
 		// ENUM vs scalar (or two different scalars) → STRING
 		return GenAPIParameterType.STRING;
+	}
+
+	/**
+	 * Extracts per-value javadoc text from the parameter description: the
+	 * apihelp messages document enum values as {@code <dt>/<dd>} blocks.
+	 * Matched segments are removed from the description itself. Called after
+	 * creation and again after descriptions are injected from
+	 * {@code meta=allmessages} (idempotent: extracted segments no longer
+	 * match).
+	 */
+	public void extractEnumValueDescriptions() {
+		if (enumValues == null)
+			return;
+		for (var v : enumValues) {
+			var descr = getDescription();
+			if (descr == null)
+				continue;
+			var mat = Pattern
+				.compile("<dt><span[^>]*>(<a [^>]*>)?" + Pattern.quote(v.getValue())
+					+ "(</a>)?</span></dt>\n<dd>(?<cnt>.*?)</dd>\n?")
+				.matcher(descr);
+			if (!mat.find())
+				continue;
+			v.setDescription(StringUtils.trimToNull(mat.group("cnt")));
+			description = StringUtils.trimToNull(descr.substring(0, mat.start()) + descr.substring(mat.end()));
+		}
 	}
 
 	// static pure helpers --------------------------------------------------

@@ -11,6 +11,8 @@ import com.google.common.base.CaseFormat;
 
 import org.apache.commons.lang3.StringUtils;
 
+import lombok.Setter;
+
 import online.hegner.mwapigen.apigen.Config;
 import online.hegner.mwapigen.apigen.fetch.DTOs;
 import lombok.Getter;
@@ -40,6 +42,7 @@ public class APIModule {
 	private String classPrefix;
 	private String path;
 	private String prefix;
+	@Setter
 	private String description;
 	private boolean mustbeposted;
 	private Set<WikiName> supportedWikis;

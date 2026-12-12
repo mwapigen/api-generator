@@ -36,6 +36,8 @@ class GeneratorTest {
 				siteinfoRequests++;
 				return read("generator/siteinfo-" + wiki + ".json");
 			}
+			if (url.contains("meta=allmessages"))
+				return read("generator/allmessages-" + wiki + ".json");
 			if (url.contains("list=pagepropnames"))
 				return read("generator/pagepropnames-" + wiki + ".json");
 			throw new IllegalArgumentException("No fixture for " + url);
@@ -73,6 +75,19 @@ class GeneratorTest {
 
 	private Map<String, APIModule> fetch() {
 		return new Generator(new FixtureSource()).fetchModules(cfg());
+	}
+
+	@Test
+	void descriptionsInjectedFromAllmessages() {
+		var modules = fetch();
+		var parse = modules.get("parse");
+		assertEquals("Parses content and returns parser output.", parse.getDescription());
+		assertEquals("Text to parse.", param(parse, "text").getDescription());
+		// query+info is supported by both wikis: the first (PF) wins
+		var info = modules.get("query+info");
+		assertEquals("Get basic page information.", info.getDescription());
+		// messages that the wiki does not have stay null -> no javadoc
+		assertNull(param(modules.get("main"), "action").getDescription());
 	}
 
 	private static APIParam param(APIModule module, String name) {

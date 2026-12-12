@@ -14,15 +14,20 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+
+import org.apache.commons.lang3.StringUtils;
 
 import online.hegner.mwapigen.apigen.fetch.DTOs;
 import online.hegner.mwapigen.apigen.fetch.Fetcher;
 import online.hegner.mwapigen.apigen.model.APIInfo;
 import online.hegner.mwapigen.apigen.model.APIModule;
 import online.hegner.mwapigen.apigen.model.APIParam;
+import online.hegner.mwapigen.apigen.model.WikiName;
 
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -129,7 +134,92 @@ public class Generator {
 			m.getReferencedBy().sort(java.util.Comparator
 				.comparing((APIParam p) -> p.getModule().getJavaName())
 				.thenComparing(APIParam::getRawName));
+		injectDescriptions(cfg, modules);
 		return modules;
+	}
+
+	/**
+	 * Current MediaWiki paraminfo no longer returns module/parameter
+	 * descriptions - the texts live in the wiki's i18n messages
+	 * ({@code apihelp-<module>-summary},
+	 * {@code apihelp-<module>-param-<name>}) and are fetched here via
+	 * {@code meta=allmessages}, batched at the API's limit of 50 keys per
+	 * request. Message keys use the unprefixed parameter name.
+	 *
+	 * <p>Each module's messages are fetched from the first configured wiki
+	 * that supports it (each parameter from the first wiki supporting the
+	 * parameter): the model merge takes the first non-null description in
+	 * config order anyway, so later wikis cannot change the outcome.
+	 */
+	private void injectDescriptions(Config cfg, Map<String, APIModule> modules) {
+		// message keys grouped by the wiki they are fetched from, in
+		// deterministic (sorted path) order
+		var keysByWiki = new LinkedHashMap<Config.WikiEntry, LinkedHashSet<String>>();
+		for (var e : new TreeMap<>(modules).entrySet()) {
+			var m = e.getValue();
+			var wiki = firstSupportingWiki(cfg, m.getSupportedWikis());
+			if (wiki != null)
+				addKey(keysByWiki, wiki, "apihelp-" + e.getKey() + "-summary");
+			for (var p : m.getParameters()) {
+				var pWiki = firstSupportingWiki(cfg, p.getSupportedWikis());
+				if (pWiki != null)
+					addKey(keysByWiki, pWiki, "apihelp-" + e.getKey() + "-param-" + p.getRawName());
+			}
+		}
+		// fetch: 50 keys per request (the API's limit for normal users)
+		var messagesByWiki = new LinkedHashMap<Config.WikiEntry, Map<String, String>>();
+		for (var e : keysByWiki.entrySet()) {
+			var contents = new LinkedHashMap<String, String>();
+			var keys = new ArrayList<>(e.getValue());
+			for (int i = 0; i < keys.size(); i += 50) {
+				var batch = keys.subList(i, Math.min(i + 50, keys.size()));
+				String url = e.getKey().url()
+					+ "?action=query&meta=allmessages&format=json&formatversion=2&utf8=1&ammessages="
+					+ URLEncoder.encode(String.join("|", batch), StandardCharsets.UTF_8);
+				var msgs = parseJson(url, DTOs.GenAPIResult.class)
+					.getQuery().getAllmessages();
+				if (msgs == null)
+					continue;
+				for (var msg : msgs)
+					if (!Boolean.TRUE.equals(msg.getMissing()) && msg.getContent() != null)
+						contents.put(msg.getName(), msg.getContent());
+			}
+			messagesByWiki.put(e.getKey(), contents);
+		}
+		// inject: first non-null wins, mirroring the model merge
+		for (var e : new TreeMap<>(modules).entrySet()) {
+			var m = e.getValue();
+			var msgs = messagesByWiki.get(firstSupportingWiki(cfg, m.getSupportedWikis()));
+			if (msgs != null)
+				m.setDescription(javadocSafe(msgs.get("apihelp-" + e.getKey() + "-summary")));
+			for (var p : m.getParameters()) {
+				var pMsgs = messagesByWiki.get(firstSupportingWiki(cfg, p.getSupportedWikis()));
+				if (pMsgs != null)
+					p.setDescription(javadocSafe(
+						pMsgs.get("apihelp-" + e.getKey() + "-param-" + p.getRawName())));
+				p.extractEnumValueDescriptions();
+			}
+		}
+	}
+
+	private static void addKey(Map<Config.WikiEntry, LinkedHashSet<String>> keysByWiki,
+			Config.WikiEntry wiki, String key) {
+		keysByWiki.computeIfAbsent(wiki, k -> new LinkedHashSet<>()).add(key);
+	}
+
+	/** the first configured wiki in the given support set, or null */
+	private static Config.WikiEntry firstSupportingWiki(Config cfg, Set<WikiName> supported) {
+		for (var wiki : cfg.wikis())
+			if (supported.contains(new WikiName(wiki.name())))
+				return wiki;
+		return null;
+	}
+
+	/** trims and neutralizes a star-slash sequence that would end the javadoc early */
+	private static String javadocSafe(String text) {
+		if (text == null)
+			return null;
+		return StringUtils.trimToNull(text.replace("*/", "* /"));
 	}
 
 	/**

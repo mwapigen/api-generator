@@ -221,11 +221,20 @@ public final class DTOs {
 		private Map<Integer, GenAPINamespace> namespaces;
 		private List<GenAPIInterwiki> interwikimap;
 		private List<UserGroup> usergroups;
+		private List<GenAPIMessage> allmessages;
 
 		@Getter
 		@Setter
 		public static class UserGroup {
 			private String name;
+		}
+
+		/** one i18n message from meta=allmessages; missing messages carry {@code missing} */
+		@Data
+		public static class GenAPIMessage {
+			private String name;
+			private String content;
+			private Boolean missing;
 		}
 	}
 
