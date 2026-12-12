@@ -31,9 +31,8 @@ class DeterminismTest {
 	void twoRunsAreByteIdentical(@TempDir Path a, @TempDir Path b) throws Exception {
 		var jar = Path.of(System.getProperty("generator.jar", "target/api-generator-1.0.0.jar"));
 		Assumptions.assumeTrue(Files.exists(jar), "shaded jar missing - run mvn -B package first");
-		var cfg = Path.of("..", "configs", "ttrpghistory.yaml");
-		Assumptions.assumeTrue(Files.exists(cfg),
-			"config not found - run from the api-generator module (or reactor root with -pl api-generator)");
+		var cfg = Path.of("configs", "ttrpghistory.yaml");
+		Assumptions.assumeTrue(Files.exists(cfg), "config not found - run from the project root");
 
 		runGenerator(jar, cfg, a);
 		runGenerator(jar, cfg, b);
@@ -76,7 +75,7 @@ class DeterminismTest {
 				"--config", cfg.toString(),
 				"--out", out.toString(),
 				"--date", "20260101",
-				"--cache-dir", Path.of("..", ".cache", "api").toString(),
+				"--cache-dir", Path.of(".cache", "api").toString(),
 				"--skip-compile-check")
 			.inheritIO().start().waitFor();
 		assertEquals(0, code, "generator run failed");

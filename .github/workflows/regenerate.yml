@@ -56,7 +56,7 @@ jobs:
             --add-exports jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED \
             --add-opens jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED \
             --add-opens jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED \
-            -jar api-generator/target/api-generator-*.jar \
+            -jar target/api-generator-*.jar \
             --config configs/${{ matrix.config }}.yaml \
             --out client-clone \
             --date "${COMMITTED_VERSION##*.}" \
@@ -87,7 +87,7 @@ jobs:
             --add-exports jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED \
             --add-opens jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED \
             --add-opens jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED \
-            -jar api-generator/target/api-generator-*.jar \
+            -jar target/api-generator-*.jar \
             --config configs/${{ matrix.config }}.yaml \
             --out client-clone \
             --date "$TODAY" \

@@ -39,7 +39,7 @@ class EnforcementTest {
 	@EnabledIf("networkEnabled")
 	void generatedModuleHasSupportSet() throws Exception {
 		// uses output/ from an acceptance run (Part 1 Task 10)
-		var query = Path.of("..", "output", "ttrpghistory", "src", "main", "java",
+		var query = Path.of("output", "ttrpghistory", "src", "main", "java",
 			"online", "hegner", "mwapigen", "ttrpghistory", "endpoints", "AAPIQuery.java");
 		assertTrue(Files.exists(query), "run the generator first (Part 1 Task 10)");
 		var src = Files.readString(query);
@@ -54,7 +54,7 @@ class EnforcementTest {
 	@EnabledIf("networkEnabled")
 	void singleWikiModuleRendersOneElementSet() throws Exception {
 		// AAPIPagetriageaction exists only on EN in the wikipedia config
-		var module = Path.of("..", "output", "wikipedia", "src", "main", "java",
+		var module = Path.of("output", "wikipedia", "src", "main", "java",
 			"online", "hegner", "mwapigen", "wikipedia", "endpoints", "AAPIPagetriageaction.java");
 		assertTrue(Files.exists(module), "run the wikipedia generator first (Part 1 Task 10)");
 		var src = Files.readString(module);

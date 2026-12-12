@@ -4,7 +4,8 @@ Generates standalone Maven client libraries for MediaWiki APIs from a YAML
 config listing the wikis to cover (`configs/*.yaml`). One run fetches
 paraminfo/siteinfo from every configured wiki, merges them into a single
 typed client, and writes a complete Maven project — per-site endpoint
-support is enforced at runtime via `supportedSites()`.
+support is enforced at runtime via `supportedSites()`. Design doc:
+`docs/superpowers/specs/2026-12-10-mediawiki-api-generator-design.md`.
 
 ```
 mvn -B package -DskipTests
@@ -15,7 +16,7 @@ java --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED \
      --add-exports jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED \
      --add-opens jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED \
      --add-opens jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED \
-     -jar api-generator/target/api-generator-1.0.0.jar \
+     -jar target/api-generator-1.0.0.jar \
      --config configs/ttrpghistory.yaml --cache-dir .cache/api
 ```
 
