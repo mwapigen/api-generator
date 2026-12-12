@@ -1,0 +1,97 @@
+name: Regenerate clients
+on:
+  schedule:
+    - cron: "23 4 * * *" # daily 04:23 UTC (off the :00 mark)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [wikipedia, ttrpghistory]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - run: mvn -B -q package -DskipTests
+
+      - name: Configure git
+        run: |
+          git config --global user.name "mwapi-generator-bot"
+          git config --global user.email "bot@users.noreply.github.com"
+
+      # both passes share one response cache: the detection pass populates
+      # it, the real pass reuses it, so both see identical API data
+      - name: Detect changes for ${{ matrix.config }}
+        id: detect
+        env:
+          GH_TOKEN: ${{ secrets.CLIENT_REPO_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          REPO=$(grep -E '^repo:' configs/${{ matrix.config }}.yaml | awk '{print $2}')
+          if [ -z "$REPO" ]; then REPO="${{ matrix.config }}-api"; fi
+          echo "repo=$OWNER/$REPO" >> "$GITHUB_OUTPUT"
+          gh repo view "$OWNER/$REPO" || gh repo create "$OWNER/$REPO" --public
+          rm -rf client-clone
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/$OWNER/$REPO.git" client-clone
+          if [ ! -f client-clone/pom.xml ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          COMMITTED_VERSION=$(cd client-clone && mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          mv client-clone/pom.xml /tmp/saved-pom.xml
+          java \
+            --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED \
+            --add-opens jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED \
+            --add-opens jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED \
+            -jar api-generator/target/api-generator-*.jar \
+            --config configs/${{ matrix.config }}.yaml \
+            --out client-clone \
+            --date "${COMMITTED_VERSION##*.}" \
+            --cache-dir .cache/api \
+            --skip-compile-check
+          if [ -n "$(git -C client-clone status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          mv /tmp/saved-pom.xml client-clone/pom.xml
+
+      - name: Regenerate and push ${{ matrix.config }}
+        if: steps.detect.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CLIENT_REPO_TOKEN }}
+        run: |
+          REPO=${{ steps.detect.outputs.repo }}
+          TODAY=$(date +%Y%m%d)
+          java \
+            --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED \
+            --add-exports jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED \
+            --add-opens jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED \
+            --add-opens jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED \
+            -jar api-generator/target/api-generator-*.jar \
+            --config configs/${{ matrix.config }}.yaml \
+            --out client-clone \
+            --date "$TODAY" \
+            --cache-dir .cache/api \
+            --skip-compile-check
+          (cd client-clone \
+            && git add -A \
+            && git commit -m "Regenerated for $(date +%F)" \
+            && git tag "v$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)" \
+            && git push --follow-tags origin HEAD)
