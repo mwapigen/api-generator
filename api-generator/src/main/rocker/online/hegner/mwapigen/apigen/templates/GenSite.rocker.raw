@@ -7,10 +7,11 @@ package @(pkg);
 import lombok.RequiredArgsConstructor;
 import lombok.Getter;
 
-@@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum Site {
+@@Getter
+@@RequiredArgsConstructor
+public enum Site {
 	@for((it,w):cfg.wikis()) {
-		@w.name()("@w.url()")@if(!it.last()){,}else{;}
-	}
+		@w.name()("@w.url()")@if(!it.last()){,}else{;}}
 
 	private final String apiURL;
 }

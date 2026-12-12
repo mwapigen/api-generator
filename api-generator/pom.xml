@@ -103,19 +103,9 @@
 							<outputDirectory>${project.build.directory}/generated-sources/rocker</outputDirectory>
 							<markAsGenerated>true</markAsGenerated>
 							<javaVersion>${maven.compiler.release}</javaVersion>
-							<postProcessing>
-								<param>online.hegner.mwapigen.apigen.rocker.RockerWhitespacePostProcessor</param>
-							</postProcessing>
 						</configuration>
 					</execution>
 				</executions>
-				<dependencies>
-					<dependency>
-						<groupId>online.hegner.mwapigen</groupId>
-						<artifactId>rocker-post-processor</artifactId>
-						<version>${project.version}</version>
-					</dependency>
-				</dependencies>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

@@ -93,12 +93,25 @@ public class ProjectWriter {
 			return new Formatter(JavaFormatterOptions.builder()
 				.style(JavaFormatterOptions.Style.AOSP)
 				.build())
-				.formatSource(source)
+				.formatSource(stripWhitespaceOnlyLines(source))
 				.replace("    ", "\t");
 		} catch (FormatterException e) {
 			log.warn("Failed formatting, emitting unformatted: {}", e.getMessage());
 			return source;
 		}
+	}
+
+	/**
+	 * Drops lines that contain only whitespace. The rocker templates are
+	 * written for readability, so block headers and loop bodies leave
+	 * indent-only lines in the raw render even when the block itself emits
+	 * nothing; google-java-format would preserve the resulting blank lines
+	 * (and even moves one after a joined parameter list). All real
+	 * formatting comes from google-java-format, so the noise goes before
+	 * it - this replaces the old rocker template post-processor module.
+	 */
+	static String stripWhitespaceOnlyLines(String source) {
+		return source.replaceAll("(?m)^[ \\t]*\\r?\\n", "");
 	}
 
 	public void write(Config cfg, Path outDir, String datePart,

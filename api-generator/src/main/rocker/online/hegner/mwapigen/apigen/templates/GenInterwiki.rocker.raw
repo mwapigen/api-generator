@@ -11,14 +11,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.Getter;
 import @(pkg).Site;
 
-@@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum Interwiki {
+@@Getter
+@@RequiredArgsConstructor
+public enum Interwiki {
 	@for((it,iw):info.getInterwikis()) {
 		@iw.getJavaName()(
 			"@iw.getPrefix()",
 			"@iw.getUrl()",
 			@if(iw.getWiki()!=null){Site.@iw.getWiki().name()}else{null}
-		)@if(it.last()){;}else{,}
-	}
+		)@if(it.last()){;}else{,}}
 
 	@@Getter(onMethod_=@@JsonValue)
 	private final String prefix;
@@ -35,8 +36,7 @@ import @(pkg).Site;
 	public static Interwiki fromPrefixOrNull(String prefix) {
 		return switch(prefix) {
 			@for(iw:info.getInterwikis()) {
-				case "@iw.getPrefix()" -> @iw.getJavaName();
-			}
+				case "@iw.getPrefix()" -> @iw.getJavaName();}
 			case null, default -> null;
 		};
 	}

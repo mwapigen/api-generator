@@ -14,7 +14,9 @@ import java.util.EnumMap;
 import java.util.Map;
 import @(pkg).Site;
 
-@@Getter@(\n)@@RequiredArgsConstructor@(\n)public enum NS {
+@@Getter
+@@RequiredArgsConstructor
+public enum NS {
 	@for((it,ns):info.getNamespaces()) {
 		@ns.getJavaName()(
 			@ns.getId(),
@@ -23,8 +25,7 @@ import @(pkg).Site;
 			"@ns.getLabel()",
 			@if(ns.getAlternativeLabels() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativeLabels().entrySet()) {Site.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null},
 			@if(ns.getAlternativePrefixes() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativePrefixes().entrySet()) {Site.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null}
-		)@if(it.last()){;}else{,}
-	}
+		)@if(it.last()){;}else{,}}
 
 	@@Getter(onMethod_=@@JsonValue)
 	private final int id;
@@ -37,8 +38,7 @@ import @(pkg).Site;
 	public static NS fromId(int id) {
 		return switch(id) {
 			@for(ns:info.getNamespaces()) {
-				case @ns.getId() -> @ns.getJavaName();
-			}
+				case @ns.getId() -> @ns.getJavaName();}
 			default -> throw new IllegalArgumentException("Unknown namespace id "+id);
 		};
 	}
@@ -56,8 +56,7 @@ import @(pkg).Site;
 			@for(ns:info.getNamespaces()) {
 				case
 					@for((i,v):ns.getSwitchNames()) {"@v"@if(!i.last()){, }}
-					-> @ns.getJavaName();
-			}
+					-> @ns.getJavaName();}
 			default -> null;
 		};
 	}

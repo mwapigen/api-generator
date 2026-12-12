@@ -27,16 +27,12 @@ import @(pkg).common.NS;
 import @(pkg).common.UserGroup;
 @for(param:m.getParameters()) {
 	@if(param.requiresEnum()) {
-		import @(pkg).parameters.@param.getJavaType();
-		@if(param.isSubmodule()) {
+		import @(pkg).parameters.@param.getJavaType();@if(param.isSubmodule()) {
 			import @(pkg).parameters.@(param.getJavaType()).@param.getJavaModuleType();
-			import @(pkg).parameters.@(param.getJavaType()).@param.getJavaSubmoduleType();
-		}
-	}
+			import @(pkg).parameters.@(param.getJavaType()).@param.getJavaSubmoduleType();}}
 }
 @for((it,ref):m.getReferencedBy()) {
-	import @(pkg).parameters.@(ref.getJavaType()).@ref.getJavaModuleType();
-}
+	import @(pkg).parameters.@(ref.getJavaType()).@ref.getJavaModuleType();}
 
 
 /** @m.getDescription()
@@ -53,8 +49,7 @@ public class @m.getJavaName() implements AAPIModule
 		}}
 		@for((it,param):m.getRequiredParameters()) {
 			@@NonNull @param.getJavaParamValueType() @param.getSafeName()
-			@if(!it.last()){, }
-		}
+			@if(!it.last()){, }}
 	) @{
 		@m.getJavaName() v = new @m.getJavaName()();
 
@@ -76,8 +71,7 @@ public class @m.getJavaName() implements AAPIModule
 			}
 			else {
 				v.@param.getSafeName() = @param.getSafeName();
-			}
-		}
+			}}
 
 		return v;
 	@}
@@ -85,8 +79,7 @@ public class @m.getJavaName() implements AAPIModule
 	private @m.getJavaName()() @{@}
 
 	@for(param:m.getParameters()) {
-		private @param.getJavaValueType() @param.getSafeName();
-	}
+		private @param.getJavaValueType() @param.getSafeName();}
 	@with?(PageSetter set = m.getPageSetter()) {
 		private @if(set.multi()) {List<ContainsPageRef>}else{ContainsPageRef} @set.pageField();
 	}
@@ -146,7 +139,8 @@ public class @m.getJavaName() implements AAPIModule
 		@}
 	}
 
-	@@Override@(\n)
+	@@Override
+
 	public java.util.Set<Site> supportedSites() @{
 		return java.util.Set.of(@for((it,w):m.getSupportedWikis()) {@if(!it.first()){, }Site.@w.name()});
 	@}
@@ -182,13 +176,13 @@ public class @m.getJavaName() implements AAPIModule
 					sb.append("@param.getPrefixedRawName()").append("=").append(@param.getJsonValue(param.getSafeName()));
 				}
 				sb.append(", ");
-			@}
-		}
+			@}}
 
 		return sb.append(")").toString();
 	@}
 
-	@@Override@(\n)
+	@@Override
+
 	public void buildRequest(RequestContext ctx) @{
 		@with?(set=m.getPageSetter()) {
 			if(@set.pageField()!=null) @{
@@ -236,20 +230,21 @@ public class @m.getJavaName() implements AAPIModule
 				else @{
 					ctx.addParameter("@param.getPrefixedRawName()", "@param.getMaxValue()");
 				@}
-			}
-		}
+			}}
 	@}
 
 
 	private final Builder builder = new Builder();
 
-	@@Override@(\n)
+	@@Override
+
 	public Builder builder() {
 		return builder;
 	}
 
 	private class Builder extends AAPIModule.Builder {
-		@@Override@(\n)
+		@@Override
+
 		public void forEachModule(Consumer<AAPIModule> c) @{
 			c.accept(@(m.getJavaName()).this);
 			@for(param:m.getParameters()) {@if(param.isSubmodule()) {
@@ -260,11 +255,11 @@ public class @m.getJavaName() implements AAPIModule
 					else {
 						@(param.getSafeName()).getValue().builder().forEachModule(c);
 					}
-				@}
-			}}
+				@}}}
 		@}
 
-		@@Override@(\n)
+		@@Override
+
 		public <T> T mapReduce(Function<AAPIModule, T> map, BinaryOperator<T> reduce) @{
 			T value = map.apply(@(m.getJavaName()).this);
 			@for(param:m.getParameters()) {@if(param.isSubmodule()) {
@@ -275,18 +270,19 @@ public class @m.getJavaName() implements AAPIModule
 					else {
 						value = reduce.apply(value, @(param.getSafeName()).getValue().builder().mapReduce(map, reduce));
 					}
-				@}
-			}}
+				@}}}
 
 			return value;
 		@}
 
-		@@Override@(\n)
+		@@Override
+
 		protected boolean internalRequiresPost() @{
 			return @m.requiresPost();
 		@}
 
-		@@Override@(\n)
+		@@Override
+
 		protected boolean internalRequiresPagination() @{
 			return @if(m.getResultLimitParam() == null) {true}else{@m.getResultLimitParam().getSafeName() == null};
 		@}

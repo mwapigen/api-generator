@@ -9,7 +9,6 @@
 	<packaging>pom</packaging>
 
 	<modules>
-		<module>rocker-post-processor</module>
 		<module>api-generator</module>
 	</modules>
 
