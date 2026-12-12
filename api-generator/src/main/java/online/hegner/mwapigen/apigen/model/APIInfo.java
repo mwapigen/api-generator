@@ -3,6 +3,7 @@ package online.hegner.mwapigen.apigen.model;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,10 +58,29 @@ public class APIInfo {
 				byId.computeIfAbsent(ns.getId(), k -> new ArrayList<>())
 					.add(new WikiSource(new WikiName(e.getKey().name()), ns));
 		}
-		return byId.entrySet().stream()
+		var namespaces = byId.entrySet().stream()
 			.map(e -> new APINamespace(e.getKey(), e.getValue()))
 			.sorted(Comparator.comparing(APINamespace::getId))
 			.toList();
+		claimSwitchNames(namespaces);
+		dedupeJavaNames(namespaces, APINamespace::getJavaName, (ns, n) -> ns.javaName = n);
+		return namespaces;
+	}
+
+	/**
+	 * The fromName-switch labels must be unique across all namespaces or the
+	 * generated switch does not compile: the same localized name can occur
+	 * on several wikis (e.g. "Wikipedia" for the project namespace on EN and
+	 * DE). Canonical labels are claimed first (they always win), then the
+	 * localized ones in namespace order; already-claimed names are skipped.
+	 */
+	private static void claimSwitchNames(List<APINamespace> namespaces) {
+		var claimed = new java.util.HashSet<String>();
+		for (var ns : namespaces)
+			ns.claimName(ns.getLabel(), claimed);
+		for (var ns : namespaces)
+			for (var v : ns.getAlternativeLabels() == null ? List.<String>of() : List.copyOf(ns.getAlternativeLabels().values()))
+				ns.claimName(v, claimed);
 	}
 
 	private static List<APIInterwiki> mergeInterwikis(Map<Config.WikiEntry, DTOs.GenAPIResult> perWiki) {
@@ -72,7 +92,9 @@ public class APIInfo {
 			for (var iw : interwikimap)
 				byPrefix.putIfAbsent(iw.getPrefix(), new APIInterwiki(iw, perWiki.keySet()));
 		}
-		return byPrefix.values().stream().sorted().toList();
+		var interwikis = byPrefix.values().stream().sorted().toList();
+		dedupeJavaNames(interwikis, APIInterwiki::getJavaName, (iw, n) -> iw.javaName = n);
+		return interwikis;
 	}
 
 	private static List<APIUserGroup> mergeUsergroups(Map<Config.WikiEntry, DTOs.GenAPIResult> perWiki) {
@@ -84,10 +106,71 @@ public class APIInfo {
 			for (var g : groups)
 				byName.putIfAbsent(g.getName(), g);
 		}
-		return byName.values().stream()
+		var usergroups = byName.values().stream()
 			.map(APIUserGroup::new)
 			.sorted()
 			.toList();
+		dedupeJavaNames(usergroups, APIUserGroup::getJavaName, (g, n) -> g.javaName = n);
+		return usergroups;
+	}
+
+	/**
+	 * Maps an arbitrary siteinfo name (interwiki prefix, user group, namespace)
+	 * to a valid Java enum-constant identifier: common Latin accents are
+	 * transliterated, everything else that is not A-Z/0-9 becomes an
+	 * underscore, runs collapse, and a leading digit gets a prefix.
+	 */
+	/**
+	 * Deduplicates the generated enum-constant names across a merged list:
+	 * the first item keeps the plain name, later collisions get an _ALT
+	 * suffix (repeatedly, if needed). Without this, two raw names that map
+	 * to the same constant (e.g. "pokewiki" and "pokéwiki") would produce
+	 * a duplicate enum constant, which javac treats as an enter-phase
+	 * error and then skips annotation processing altogether - breaking
+	 * every lombok class in the generated project.
+	 */
+	private static <T> void dedupeJavaNames(List<T> items,
+			java.util.function.Function<T, String> get,
+			java.util.function.BiConsumer<T, String> set) {
+		var used = new HashSet<String>();
+		for (var item : items) {
+			String name = get.apply(item);
+			String unique = name;
+			while (!used.add(unique))
+				unique += "_ALT";
+			if (!unique.equals(name))
+				set.accept(item, unique);
+		}
+	}
+
+	static String toConstName(String name) {
+		StringBuilder sb = new StringBuilder();
+		for (int i = 0; i < name.length(); i++) {
+			char c = name.charAt(i);
+			String mapped = switch (Character.toLowerCase(c)) {
+				case '\u00e0', '\u00e1', '\u00e2', '\u00e3', '\u00e4', '\u00e5', '\u00e6' -> "A";
+				case '\u00e8', '\u00e9', '\u00ea', '\u00eb' -> "E";
+				case '\u00ec', '\u00ed', '\u00ee', '\u00ef' -> "I";
+				case '\u00f2', '\u00f3', '\u00f4', '\u00f5', '\u00f6', '\u00f8' -> "O";
+				case '\u00f9', '\u00fa', '\u00fb', '\u00fc' -> "U";
+				case '\u00fd', '\u00ff' -> "Y";
+				case '\u00e7' -> "C";
+				case '\u00f1' -> "N";
+				case '\u00df' -> "SS";
+				default -> null;
+			};
+			if (mapped != null) {
+				sb.append(mapped);
+				continue;
+			}
+			if (c >= 'a' && c <= 'z') sb.append((char) (c - 32));
+			else if (c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') sb.append(c);
+			else sb.append('_');
+		}
+		String n = sb.toString().replaceAll("_+", "_");
+		if (n.isEmpty()) n = "X_" + Math.abs(name.hashCode());
+		if (Character.isDigit(n.charAt(0))) n = "X_" + n;
+		return n;
 	}
 
 	@Getter
@@ -100,11 +183,13 @@ public class APIInfo {
 		private WikiName wiki;
 
 		public APIInterwiki(DTOs.GenAPIInterwiki iw, Iterable<Config.WikiEntry> wikis) {
-			javaName = iw.getPrefix().toUpperCase();
+			javaName = toConstName(iw.getPrefix());
 			url = iw.getUrl();
 			prefix = iw.getPrefix();
 			this.wiki = linkWiki(iw, wikis);
 		}
+
+
 
 		/**
 		 * Link the interwiki to one of the configured wikis by comparing the
@@ -142,11 +227,12 @@ public class APIInfo {
 		private String wikiName;
 
 		public APIUserGroup(DTOs.GenAPIQuery.UserGroup group) {
-			javaName = group.getName().toUpperCase();
-			if ("*".equals(javaName))
+			javaName = toConstName(group.getName());
+			if ("*".equals(group.getName()))
 				javaName = "STAR";
 			wikiName = group.getName();
 		}
+
 
 		@Override
 		public int compareTo(APIUserGroup o) {
@@ -165,6 +251,8 @@ public class APIInfo {
 		private Map<WikiName, String> alternativeLabels;
 		/** wiki name → alternative localized prefix (label + ':'); null when none differ */
 		private Map<WikiName, String> alternativePrefixes;
+		/** unique names for the generated fromName-switch (canonical first) */
+		private final java.util.LinkedHashSet<String> switchNames = new java.util.LinkedHashSet<>();
 
 		public APINamespace(int id, List<WikiSource> sources) {
 			this.id = id;
@@ -175,7 +263,7 @@ public class APIInfo {
 				return;
 			}
 			var first = sources.getFirst().ns();
-			javaName = canonical(first).toUpperCase().replaceAll("[^A-Z]+", "_");
+			javaName = toConstName(canonical(first));
 			prefix = canonical(first) + ":";
 			label = canonical(first);
 
@@ -192,9 +280,20 @@ public class APIInfo {
 			}
 		}
 
+		/** claims a switch label if nobody else took it yet */
+		void claimName(String name, java.util.Set<String> claimed) {
+			if (claimed.add(name))
+				switchNames.add(name);
+		}
+
+		public List<String> getSwitchNames() {
+			return List.copyOf(switchNames);
+		}
+
 		private static String canonical(DTOs.GenAPINamespace ns) {
 			return StringUtils.defaultIfBlank(ns.getCanonical(), ns.getName());
 		}
+
 
 		public boolean isTalk() {
 			return id > 0 && id % 2 == 1;

@@ -44,11 +44,19 @@ public class APIEnumValue {
 		}
 		String name = CaseFormat.LOWER_HYPHEN
 			.converterTo(CaseFormat.UPPER_UNDERSCORE)
-			.convert(value);
-		name = name.replace("!", "NOT_").replaceAll("[^A-Z_0-9]+", "_");
+			.convert(value.replace('.', '-').replace(' ', '-'));
+		name = name.replace("!", "NOT_").replace("+", "_PLUS_");
+		name = name.replaceAll("[^A-Z_0-9]+", "_");
+		name = name.replaceAll("_+", "_");
+		if (name.equals("_") || name.isEmpty()) {
+			// keep a stable, readable fallback for symbol-only values
+			name = "V_" + Math.abs(value.hashCode());
+		}
 		if (Character.isDigit(name.charAt(0))) {
 			name = "V_" + name;
 		}
+		if ("NULL".equals(name) || "TRUE".equals(name) || "FALSE".equals(name))
+			name = "_" + name;
 		return name;
 	}
 }

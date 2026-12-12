@@ -55,8 +55,7 @@ import @(pkg).Wiki;
 		return switch(name) {
 			@for(ns:info.getNamespaces()) {
 				case
-					"@ns.getLabel()"
-					@if(ns.getAlternativeLabels() != null) {@for(v:ns.getAlternativeLabels().values()){, "@v"}}
+					@for((i,v):ns.getSwitchNames()) {"@v"@if(!i.last()){, }}
 					-> @ns.getJavaName();
 			}
 			default -> null;

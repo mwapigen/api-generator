@@ -97,7 +97,9 @@ public class APIParam {
 
 		// define java types
 		if (r.type == GenAPIParameterType.ENUM) {
-			r.javaType = m.getJavaName() + StringUtils.capitalize(name);
+			String cap = safeName(name);
+			cap = cap.substring(0, 1).toUpperCase() + cap.substring(1);
+			r.javaType = m.getJavaName() + cap;
 		} else {
 			r.javaType = r.type.getJavaType();
 		}
@@ -175,7 +177,8 @@ public class APIParam {
 
 	/** sanitize a raw parameter name so it is usable as a Java identifier */
 	public static String safeName(String name) {
-		return switch (name) {
+		String n = toIdentifier(name);
+		return switch (n) {
 			case "abstract", "continue", "for", "new", "switch",
 				"assert", "default", "goto", "package", "synchronized",
 				"boolean", "do", "if", "private", "this",
@@ -185,9 +188,48 @@ public class APIParam {
 				"catch", "extends", "int", "short", "try",
 				"char", "final", "interface", "static", "void",
 				"class", "finally", "long", "strictfp", "volatile",
-				"const", "float", "native", "super", "while" -> "_" + name;
-			default -> name;
+				"const", "float", "native", "super", "while", "_", "true", "false", "null" -> "_" + n;
+			default -> n;
 		};
+	}
+
+	/** convert an arbitrary string to a valid Java identifier (best-effort, stable) */
+	static String toIdentifier(String name) {
+		if (name == null || name.isEmpty()) return "_empty";
+		StringBuilder sb = new StringBuilder();
+		boolean upperNext = false;
+		for (int i = 0; i < name.length(); i++) {
+			char c = name.charAt(i);
+			if (c == '-' || c == '.' || c == ' ' ) {
+				upperNext = sb.length() > 0;
+				continue;
+			}
+			if (Character.isJavaIdentifierPart(c)) {
+				if (sb.length() == 0 && !Character.isJavaIdentifierStart(c))
+					sb.append('_');
+				sb.append(upperNext ? Character.toUpperCase(c) : c);
+				upperNext = false;
+			} else {
+				// drop chars that cannot appear in an identifier; a following
+				// letter is upper-cased so "a-b" and "a.b" read as "aB"
+				upperNext = sb.length() > 0;
+			}
+		}
+		if (sb.length() == 0) {
+			// fallback: keep only ASCII letters/digits as underscore
+			for (int i = 0; i < name.length(); i++) {
+				char c = name.charAt(i);
+				if (c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
+					if (sb.length() == 0 && Character.isDigit(c)) sb.append('_');
+					sb.append(c);
+				} else if (sb.length() > 0) {
+					sb.append('_');
+				}
+			}
+		}
+		if (sb.length() == 0) return "_empty";
+		if (!Character.isJavaIdentifierStart(sb.charAt(0))) sb.insert(0, '_');
+		return sb.toString();
 	}
 
 	// instance accessors ---------------------------------------------------
