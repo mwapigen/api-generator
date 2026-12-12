@@ -292,8 +292,8 @@ class ModelTest {
 			.filter(p -> p.getRawName().equals("prop")).findFirst().orElseThrow();
 		assertEquals("AAPIParseProp", prop.getJavaType());
 		assertEquals(Set.of(new WikiName("PF"), new WikiName("SF")), prop.getSupportedWikis());
-		// enum values unioned
-		assertEquals(List.of("text", "wikitext", "langlinks"),
+		// enum values unioned, sorted by raw value (determinism)
+		assertEquals(List.of("langlinks", "text", "wikitext"),
 			prop.getEnumValues().stream().map(APIEnumValue::getValue).toList());
 
 		var onlypst = api.getParameters().stream()
@@ -636,8 +636,9 @@ class ModelTest {
 		assertEquals("AAPIQueryXyzShow", p.getJavaType());
 		assertEquals("AAPIQueryXyzShow", p.getJavaValueType());
 		assertTrue(p.requiresEnum());
-		assertEquals("MINOR", p.getEnumValues().get(0).getSafeName());
-		assertEquals("NOT_MINOR", p.getEnumValues().get(1).getSafeName());
+		// values are sorted by raw string: "!minor" sorts before "minor"
+		assertEquals("NOT_MINOR", p.getEnumValues().get(0).getSafeName());
+		assertEquals("MINOR", p.getEnumValues().get(1).getSafeName());
 	}
 
 	@Test
@@ -648,7 +649,8 @@ class ModelTest {
 		var api = APIModule.create("AAPI",
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
-		assertEquals("NS", api.getParameters().get(0).getJavaType());
-		assertEquals("UserGroup", api.getParameters().get(1).getJavaType());
+		// parameters are sorted by raw name: "group" < "namespace"
+		assertEquals("UserGroup", api.getParameters().get(0).getJavaType());
+		assertEquals("NS", api.getParameters().get(1).getJavaType());
 	}
 }

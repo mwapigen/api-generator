@@ -116,7 +116,10 @@ public class APIParam {
 
 		if (r.type == GenAPIParameterType.ENUM) {
 			r.enumValues = new ArrayList<>();
-			for (var value : enumValues) {
+			// sorted by raw value so rendering does not depend on the
+			// paraminfo JSON order; the first colliding safe name (now the
+			// alphabetically first value) keeps the plain constant
+			for (var value : enumValues.stream().sorted().toList()) {
 				var supported = new LinkedHashSet<WikiName>();
 				for (var e : sources.entrySet()) {
 					var source = e.getValue();

@@ -121,7 +121,9 @@ public class APIModule {
 		}
 		for (var e : byName.entrySet())
 			r.parameters.add(APIParam.create(r, e.getKey(), e.getValue()));
-
+		// sort by prefixed raw name so the generated output does not depend
+		// on the paraminfo JSON's parameter order (determinism)
+		r.parameters.sort(java.util.Comparator.comparing(APIParam::getPrefixedRawName));
 		extractContinues(r);
 		extractPageTitle(r);
 		r.parameters.forEach(p -> {

@@ -22,6 +22,7 @@ import online.hegner.mwapigen.apigen.fetch.DTOs;
 import online.hegner.mwapigen.apigen.fetch.Fetcher;
 import online.hegner.mwapigen.apigen.model.APIInfo;
 import online.hegner.mwapigen.apigen.model.APIModule;
+import online.hegner.mwapigen.apigen.model.APIParam;
 
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -122,6 +123,12 @@ public class Generator {
 				if (!resolved.contains(path))
 					pending.add(path);
 		}
+		// referencedBy is rendered into module constructors; sort it so the
+		// output does not depend on module discovery (paraminfo JSON) order
+		for (var m : modules.values())
+			m.getReferencedBy().sort(java.util.Comparator
+				.comparing((APIParam p) -> p.getModule().getJavaName())
+				.thenComparing(APIParam::getRawName));
 		return modules;
 	}
 
