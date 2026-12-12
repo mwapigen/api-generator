@@ -7,8 +7,8 @@ package @(pkg).parameters;
 
 
 import com.fasterxml.jackson.annotation.JsonValue;
-import @(pkg).common.AAPIModule;
-import @(pkg).common.AAPISubmodule;
+import @(pkg).common.@(p.getModule().getClassPrefix())Module;
+import @(pkg).common.@(p.getModule().getClassPrefix())Submodule;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -37,7 +37,7 @@ public enum @p.getJavaType() {
 	@if(p.isSubmodule()) {
 		private final Class<? extends @p.getJavaModuleType()> type;
 
-		public static interface @p.getJavaModuleType() extends AAPIModule {}
+		public static interface @p.getJavaModuleType() extends @(p.getModule().getClassPrefix())Module {}
 
 		@*
 		public static @p.getJavaType() fromType(@p.getJavaModuleType() @p.getSafeName()) @{
@@ -66,7 +66,7 @@ public enum @p.getJavaType() {
 		@}
 		*@
 
-		public static class @p.getJavaSubmoduleType() extends AAPISubmodule<@p.getJavaType(), @p.getJavaModuleType()>{
+		public static class @p.getJavaSubmoduleType() extends @(p.getModule().getClassPrefix())Submodule<@p.getJavaType(), @p.getJavaModuleType()>{
 			public @p.getJavaSubmoduleType()(@p.getJavaType() k, @p.getJavaModuleType() v) @{
 				super(k,v);
 			@}

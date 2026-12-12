@@ -11,7 +11,7 @@ import tools.jackson.databind.JsonNode;
 
 @EqualsAndHashCode
 @ToString
-public abstract class AnyJson {
+public abstract class {{PREFIX}}AnyJson {
 	private Map<String, JsonNode> jsonFields = new LinkedHashMap<>();
 
     @JsonAnySetter

@@ -1,7 +1,7 @@
 @import online.hegner.mwapigen.apigen.model.APIInfo
 @import java.util.List
 
-@args(APIInfo info, String pkg)
+@args(APIInfo info, String pkg, String prefix)
 
 package @(pkg).common;
 
@@ -12,19 +12,19 @@ import lombok.Getter;
 
 import java.util.EnumMap;
 import java.util.Map;
-import @(pkg).Site;
+import @(pkg).@(prefix)Site;
 
 @@Getter
 @@RequiredArgsConstructor
-public enum NS {
+public enum @(prefix)NS {
 	@for((it,ns):info.getNamespaces()) {
 		@ns.getJavaName()(
 			@ns.getId(),
 			@ns.isTalk(),
 			"@ns.getPrefix()",
 			"@ns.getLabel()",
-			@if(ns.getAlternativeLabels() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativeLabels().entrySet()) {Site.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null},
-			@if(ns.getAlternativePrefixes() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativePrefixes().entrySet()) {Site.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null}
+			@if(ns.getAlternativeLabels() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativeLabels().entrySet()) {@(prefix)Site.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null},
+			@if(ns.getAlternativePrefixes() != null) {new EnumMap<>(Map.of(@for((i,en):ns.getAlternativePrefixes().entrySet()) {@(prefix)Site.@en.getKey().name(), "@en.getValue()"@if(!i.last()){,}}))}else{null}
 		)@if(it.last()){;}else{,}}
 
 	@@Getter(onMethod_=@@JsonValue)
@@ -32,10 +32,10 @@ public enum NS {
 	private final boolean talk;
 	private final String prefix;
 	private final String label;
-	private final EnumMap<Site, String> alternativeLabels;
-	private final EnumMap<Site, String> alternativePrefixes;
+	private final EnumMap<@(prefix)Site, String> alternativeLabels;
+	private final EnumMap<@(prefix)Site, String> alternativePrefixes;
 
-	public static NS fromId(int id) {
+	public static @(prefix)NS fromId(int id) {
 		return switch(id) {
 			@for(ns:info.getNamespaces()) {
 				case @ns.getId() -> @ns.getJavaName();}
@@ -43,15 +43,15 @@ public enum NS {
 		};
 	}
 
-	public static NS fromName(String name) {
-		NS result = fromNameOrNull(name);
+	public static @(prefix)NS fromName(String name) {
+		@(prefix)NS result = fromNameOrNull(name);
 		if(result == null) {
 			throw new IllegalArgumentException("Unknown namespace name "+name);
 		}
 		return result;
 	}
 
-	public static NS fromNameOrNull(String name) {
+	public static @(prefix)NS fromNameOrNull(String name) {
 		return switch(name) {
 			@for(ns:info.getNamespaces()) {
 				case

@@ -1,12 +1,12 @@
 package {{PACKAGE}}.responses;
 
-import {{PACKAGE}}.common.AnyJson;
+import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
-public class DeleteResponse extends AnyJson implements IResponse<DeleteResponse> {
+public class {{PREFIX}}DeleteResponse extends {{PREFIX}}AnyJson implements {{PREFIX}}IResponse<{{PREFIX}}DeleteResponse> {
 
 	@Override
 	public void validate() {

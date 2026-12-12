@@ -16,15 +16,15 @@ import lombok.NonNull;
 
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
-import @(pkg).Site;
-import @(pkg).common.AAPIModule;
-import @(pkg).common.AAPIModule.RequestContext;
-import @(pkg).common.AAPISubmodule;
-import @(pkg).common.AAPITokenModule;
-import @(pkg).common.ContainsPageRef;
+import @(pkg).@(m.getClassPrefix())Site;
+import @(pkg).common.@(m.getClassPrefix())Module;
+import @(pkg).common.@(m.getClassPrefix())Module.RequestContext;
+import @(pkg).common.@(m.getClassPrefix())Submodule;
+import @(pkg).common.@(m.getClassPrefix())TokenModule;
+import @(pkg).common.@(m.getClassPrefix())ContainsPageRef;
 import @(pkg).parameters.@(m.getClassPrefix())QueryTokensType;
-import @(pkg).common.NS;
-import @(pkg).common.UserGroup;
+import @(pkg).common.@(m.getClassPrefix())NS;
+import @(pkg).common.@(m.getClassPrefix())UserGroup;
 @for(param:m.getParameters()) {
 	@if(param.requiresEnum()) {
 		import @(pkg).parameters.@param.getJavaType();@if(param.isSubmodule()) {
@@ -37,14 +37,14 @@ import @(pkg).common.UserGroup;
 
 @if(m.getDescription()!=null) {/** @m.getDescription()
 */
-}public class @m.getJavaName() implements AAPIModule
-@if(m.getOptionalParameters().stream().anyMatch(p->p.isToken())) {, AAPITokenModule}
+}public class @m.getJavaName() implements @(m.getClassPrefix())Module
+@if(m.getOptionalParameters().stream().anyMatch(p->p.isToken())) {, @(m.getClassPrefix())TokenModule}
 @for((it,ref):m.getReferencedBy()) {, @ref.getJavaModuleType()}
 @{
 
 	public static @m.getJavaName() create(
 		@with?(set=m.getPageSetter()) {@if(set.required()) {
-			@@NonNull ContainsPageRef@if(set.multi()){...} @set.pageField()
+			@@NonNull @(m.getClassPrefix())ContainsPageRef@if(set.multi()){...} @set.pageField()
 			@if(!m.getRequiredParameters().isEmpty()){,}
 		}}
 		@for((it,param):m.getRequiredParameters()) {
@@ -81,7 +81,7 @@ import @(pkg).common.UserGroup;
 	@for(param:m.getParameters()) {
 		private @param.getJavaValueType() @param.getSafeName();}
 	@with?(PageSetter set = m.getPageSetter()) {
-		private @if(set.multi()) {List<ContainsPageRef>}else{ContainsPageRef} @set.pageField();
+		private @if(set.multi()) {List<@(m.getClassPrefix())ContainsPageRef>}else{@(m.getClassPrefix())ContainsPageRef} @set.pageField();
 	}
 
 	@for(param:m.getParameters()) {
@@ -125,27 +125,27 @@ import @(pkg).common.UserGroup;
 
 	@with?(set=m.getPageSetter()) {
 		@if(!set.required()) {
-			public @m.getJavaName() @set.pageField()(ContainsPageRef @set.pageField()) @{
+			public @m.getJavaName() @set.pageField()(@(m.getClassPrefix())ContainsPageRef @set.pageField()) @{
 				this.@set.pageField() = @if(set.multi()) {List.of(@set.pageField())}else{@set.pageField()};
 				return this;
 			@}
 
 			@if(set.multi()){
-				public @m.getJavaName() @set.pageField()(ContainsPageRef... @set.pageField()) @{
+				public @m.getJavaName() @set.pageField()(@(m.getClassPrefix())ContainsPageRef... @set.pageField()) @{
 					this.@set.pageField() = List.of(@set.pageField());
 					return this;
 				@}
 			}
 		}
-		public @if(set.multi()){List<ContainsPageRef>}else{ContainsPageRef} get@StringUtils.capitalize(set.pageField())() @{
+		public @if(set.multi()){List<@(m.getClassPrefix())ContainsPageRef>}else{@(m.getClassPrefix())ContainsPageRef} get@StringUtils.capitalize(set.pageField())() @{
 			return this.@set.pageField();
 		@}
 	}
 
 	@@Override
 
-	public java.util.Set<Site> supportedSites() @{
-		return java.util.Set.of(@for((it,w):m.getSupportedWikis()) {@if(!it.first()){, }Site.@w.name()});
+	public java.util.Set<@(m.getClassPrefix())Site> supportedSites() @{
+		return java.util.Set.of(@for((it,w):m.getSupportedWikis()) {@if(!it.first()){, }@(m.getClassPrefix())Site.@w.name()});
 	@}
 
 	public String toString() @{
@@ -245,10 +245,10 @@ import @(pkg).common.UserGroup;
 		return builder;
 	}
 
-	private class Builder extends AAPIModule.Builder {
+	private class Builder extends @(m.getClassPrefix())Module.Builder {
 		@@Override
 
-		public void forEachModule(Consumer<AAPIModule> c) @{
+		public void forEachModule(Consumer<@(m.getClassPrefix())Module> c) @{
 			c.accept(@(m.getJavaName()).this);
 			@for(param:m.getParameters()) {@if(param.isSubmodule()) {
 				if(@param.getSafeName() != null) @{
@@ -263,7 +263,7 @@ import @(pkg).common.UserGroup;
 
 		@@Override
 
-		public <T> T mapReduce(Function<AAPIModule, T> map, BinaryOperator<T> reduce) @{
+		public <T> T mapReduce(Function<@(m.getClassPrefix())Module, T> map, BinaryOperator<T> reduce) @{
 			T value = map.apply(@(m.getJavaName()).this);
 			@for(param:m.getParameters()) {@if(param.isSubmodule()) {
 				if(@param.getSafeName() != null) @{

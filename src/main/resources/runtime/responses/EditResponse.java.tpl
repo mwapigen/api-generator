@@ -4,19 +4,19 @@ import java.time.Instant;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-import {{PACKAGE}}.common.AAPIExceptions;
-import {{PACKAGE}}.common.AnyJson;
-import {{PACKAGE}}.common.ContainsPageRef;
-import {{PACKAGE}}.common.PageRef;
+import {{PACKAGE}}.common.{{PREFIX}}Exceptions;
+import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
+import {{PACKAGE}}.common.{{PREFIX}}ContainsPageRef;
+import {{PACKAGE}}.common.{{PREFIX}}PageRef;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
-public class EditResponse extends AnyJson implements IResponse<EditResponse>, ContainsPageRef {
+public class {{PREFIX}}EditResponse extends {{PREFIX}}AnyJson implements {{PREFIX}}IResponse<{{PREFIX}}EditResponse>, {{PREFIX}}ContainsPageRef {
 	private String result;
 	@JsonUnwrapped
-	private PageRef page;
+	private {{PREFIX}}PageRef page;
 	private String contentmodel;
 	private long oldrevid;
 	private long newrevid;
@@ -26,12 +26,12 @@ public class EditResponse extends AnyJson implements IResponse<EditResponse>, Co
 	@Override
 	public void validate() {
 		if(!"Success".equals(result)) {
-			throw new AAPIExceptions.AAPIValidationException("Unsuccessful edit", this);
+			throw new {{PREFIX}}Exceptions.{{PREFIX}}ValidationException("Unsuccessful edit", this);
 		}
 	}
 
 	@Override
-	public PageRef toPageRef() {
+	public {{PREFIX}}PageRef toPageRef() {
 		return page;
 	}
 }

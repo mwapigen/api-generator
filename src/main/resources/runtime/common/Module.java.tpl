@@ -6,18 +6,18 @@ import java.util.function.Function;
 
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
-import {{PACKAGE}}.ApiExecutor;
+import {{PACKAGE}}.{{PREFIX}}ApiExecutor;
 import {{PACKAGE}}.parameters.{{PREFIX}}QueryTokensType;
 
-public interface AAPIModule {
+public interface {{PREFIX}}Module {
 
 	public void buildRequest(RequestContext ctx);
 
 	public Builder builder();
 
-	public java.util.Set<{{PACKAGE}}.Site> supportedSites();
+	public java.util.Set<{{PACKAGE}}.{{PREFIX}}Site> supportedSites();
 
-	public static record RequestContext(ApiExecutor api, ClassicRequestBuilder req, String paramPrefix, boolean forceNewToken) {
+	public static record RequestContext({{PREFIX}}ApiExecutor api, ClassicRequestBuilder req, String paramPrefix, boolean forceNewToken) {
 
 		public void addParameter(String key, Object val) {
 			if(val != null)
@@ -35,15 +35,15 @@ public interface AAPIModule {
 
 	public abstract class Builder {
 
-		public abstract void forEachModule(Consumer<AAPIModule> c);
+		public abstract void forEachModule(Consumer<{{PREFIX}}Module> c);
 
-		public java.util.List<AAPIModule> listModules() {
-			var list = new java.util.ArrayList<AAPIModule>();
+		public java.util.List<{{PREFIX}}Module> listModules() {
+			var list = new java.util.ArrayList<{{PREFIX}}Module>();
 			forEachModule(list::add);
 			return list;
 		}
 
-		public abstract <T> T mapReduce(Function<AAPIModule, T> map, BinaryOperator<T> reduce);
+		public abstract <T> T mapReduce(Function<{{PREFIX}}Module, T> map, BinaryOperator<T> reduce);
 
 
 		public boolean requiresPost() {

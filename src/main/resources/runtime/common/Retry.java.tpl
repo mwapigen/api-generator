@@ -9,7 +9,7 @@ import lombok.experimental.StandardException;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
-public class Retry {
+public class {{PREFIX}}Retry {
 
 	public static <T> T times(Callable<T> function, int n, int delaySeconds, Consumer<RetryContext> onFailure) {
 		int run = 0;

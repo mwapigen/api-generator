@@ -11,13 +11,13 @@ import lombok.Data;
 import tools.jackson.databind.JsonNode;
 
 @Data
-public class AAPIWrappedResponse {
+public class {{PREFIX}}WrappedResponse {
 
 	private Boolean batchcomplete;
 	@JsonProperty("query-continue-offset")
 	private Integer queryContinueOffset;
-	private List<AAPIWarning> warnings;
-	private List<AAPIError> errors;
+	private List<{{PREFIX}}ApiWarning> warnings;
+	private List<{{PREFIX}}ApiError> errors;
 	@JsonProperty("continue")
 	private Map<String, String> continueMap;
 	private Map<String, JsonNode> otherFields = new LinkedHashMap<>();
@@ -28,14 +28,14 @@ public class AAPIWrappedResponse {
 	}
 
 	@Data
-	public static class AAPIWarning {
+	public static class {{PREFIX}}ApiWarning {
 		private String code;
 		private String text;
 		private String module;
 	}
 
 	@Data
-	public static class AAPIError {
+	public static class {{PREFIX}}ApiError {
 		private String code;
 		private String module;
 		private String text;

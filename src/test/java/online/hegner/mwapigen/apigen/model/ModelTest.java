@@ -649,8 +649,9 @@ class ModelTest {
 		var api = APIModule.create("AAPI",
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
-		// parameters are sorted by raw name: "group" < "namespace"
-		assertEquals("UserGroup", api.getParameters().get(0).getJavaType());
-		assertEquals("NS", api.getParameters().get(1).getJavaType());
+		// parameters are sorted by raw name: "group" < "namespace"; the shared
+		// siteinfo enums are prefixed like every generated class
+		assertEquals("AAPIUserGroup", api.getParameters().get(0).getJavaType());
+		assertEquals("AAPINS", api.getParameters().get(1).getJavaType());
 	}
 }

@@ -5,20 +5,20 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-import {{PACKAGE}}.common.NS;
-import {{PACKAGE}}.common.AnyJson;
-import {{PACKAGE}}.common.ContainsPageRef;
-import {{PACKAGE}}.common.PageRef;
-import {{PACKAGE}}.common.PageTitle;
+import {{PACKAGE}}.common.{{PREFIX}}NS;
+import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
+import {{PACKAGE}}.common.{{PREFIX}}ContainsPageRef;
+import {{PACKAGE}}.common.{{PREFIX}}PageRef;
+import {{PACKAGE}}.common.{{PREFIX}}PageTitle;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
-public class ParseResponse extends AnyJson implements IResponse<ParseResponse>, ContainsPageRef {
+public class {{PREFIX}}ParseResponse extends {{PREFIX}}AnyJson implements {{PREFIX}}IResponse<{{PREFIX}}ParseResponse>, {{PREFIX}}ContainsPageRef {
 	@JsonUnwrapped
-	private PageRef page;
+	private {{PREFIX}}PageRef page;
 	private String wikitext;
 	private String text;
 	private Properties properties;
@@ -26,14 +26,14 @@ public class ParseResponse extends AnyJson implements IResponse<ParseResponse>, 
 	private List<Link> links;
 
 	@Override
-	public PageRef toPageRef() {
+	public {{PREFIX}}PageRef toPageRef() {
 		return page;
 	}
 
 	@Data
 	public static class Link {
-		private NS ns;
-		private PageTitle title;
+		private {{PREFIX}}NS ns;
+		private {{PREFIX}}PageTitle title;
 		private boolean exists;
 	}
 

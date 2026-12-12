@@ -63,16 +63,16 @@ public class ProjectWriter {
 	private static final List<String> RUNTIME_TEMPLATES = List.of(
 		"runtime/ApiExecutor.java.tpl",
 		"runtime/MediaWikiClient.java.tpl",
-		"runtime/common/AAPIExceptions.java.tpl",
-		"runtime/common/AAPIModule.java.tpl",
-		"runtime/common/AAPISubmodule.java.tpl",
-		"runtime/common/AAPITokenModule.java.tpl",
+		"runtime/common/Exceptions.java.tpl",
+		"runtime/common/Module.java.tpl",
+		"runtime/common/Submodule.java.tpl",
+		"runtime/common/TokenModule.java.tpl",
 		"runtime/common/AnyJson.java.tpl",
 		"runtime/common/ContainsPageRef.java.tpl",
 		"runtime/common/PageRef.java.tpl",
 		"runtime/common/PageTitle.java.tpl",
 		"runtime/common/Retry.java.tpl",
-		"runtime/responses/AAPIWrappedResponse.java.tpl",
+		"runtime/responses/WrappedResponse.java.tpl",
 		"runtime/responses/DeleteResponse.java.tpl",
 		"runtime/responses/EditResponse.java.tpl",
 		"runtime/responses/IResponse.java.tpl",
@@ -137,32 +137,37 @@ public class ProjectWriter {
 		// static runtime classes: substituted, NOT formatted (pre-formatted).
 		// The resource subdirectories map 1:1 to the output packages
 		// (common/, responses/); ApiExecutor and MediaWikiClient land in the
-		// root package next to the generated Site enum.
+		// root package next to the generated Site enum. Every class name is
+		// <classPrefix><Base>, so the prefix goes on the output file name.
+		var prefix = cfg.classPrefix();
 		for (var tpl : RUNTIME_TEMPLATES) {
 			var rel = tpl.substring("runtime/".length()).replace(".tpl", "");
-			var target = pkgDir.resolve(rel);
+			var slash = rel.lastIndexOf('/');
+			var target = pkgDir.resolve(
+				rel.substring(0, slash + 1) + prefix + rel.substring(slash + 1));
 			Files.createDirectories(target.getParent());
 			Files.writeString(target,
-				substitute(readResource("/" + tpl), pkg, cfg.classPrefix()));
+				substitute(readResource("/" + tpl), pkg, prefix));
 		}
 
 		// generated enums and modules: rendered + formatted. The templates
 		// take the ROOT package and emit their own package declarations
 		// (modules in <pkg>.modules, parameter enums in <pkg>.parameters,
-		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>).
+		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>) and prefix
+		// every class name with the classPrefix.
 		var paramsDir = pkgDir.resolve("parameters/");
 		Files.createDirectories(paramsDir);
 		var commonDir = pkgDir.resolve("common/");
 		Files.createDirectories(commonDir);
 		var modulesDir = pkgDir.resolve("modules/");
 		Files.createDirectories(modulesDir);
-		writeFormatted(commonDir.resolve("NS.java"),
-			GenNS.template(info, pkg));
-		writeFormatted(commonDir.resolve("Interwiki.java"),
-			GenInterwiki.template(info, pkg));
-		writeFormatted(commonDir.resolve("UserGroup.java"),
-			GenUserGroup.template(info, pkg));
-		writeFormatted(pkgDir.resolve("Site.java"),
+		writeFormatted(commonDir.resolve(prefix + "NS.java"),
+			GenNS.template(info, pkg, prefix));
+		writeFormatted(commonDir.resolve(prefix + "Interwiki.java"),
+			GenInterwiki.template(info, pkg, prefix));
+		writeFormatted(commonDir.resolve(prefix + "UserGroup.java"),
+			GenUserGroup.template(info, pkg, prefix));
+		writeFormatted(pkgDir.resolve(prefix + "Site.java"),
 			GenSite.template(cfg, pkg));
 
 		// sorted module paths for deterministic output (Part 2 hardens this,

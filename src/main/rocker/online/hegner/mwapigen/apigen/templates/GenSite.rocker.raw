@@ -9,7 +9,7 @@ import lombok.Getter;
 
 @@Getter
 @@RequiredArgsConstructor
-public enum Site {
+public enum @(cfg.classPrefix())Site {
 	@for((it,w):cfg.wikis()) {
 		@w.name()("@w.url()")@if(!it.last()){,}else{;}}
 

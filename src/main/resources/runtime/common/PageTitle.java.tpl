@@ -12,35 +12,35 @@ import tools.jackson.databind.JsonNode;
 @Getter
 @EqualsAndHashCode
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-public class PageTitle implements Comparable<PageTitle>, ContainsPageRef {
-	private final Interwiki interwiki;
-	private final NS ns;
+public class {{PREFIX}}PageTitle implements Comparable<{{PREFIX}}PageTitle>, {{PREFIX}}ContainsPageRef {
+	private final {{PREFIX}}Interwiki interwiki;
+	private final {{PREFIX}}NS ns;
 	private final String name;
 	private final String hash;
 
-	public static PageTitle of(JsonNode item) {
+	public static {{PREFIX}}PageTitle of(JsonNode item) {
 		var txt = item.stringValue();
 		return of(txt);
 	}
 
 	@JsonCreator
-	public static PageTitle of(String txt) {
+	public static {{PREFIX}}PageTitle of(String txt) {
 		//typical wiki form
-		NS ns = NS.MAIN;
+		{{PREFIX}}NS ns = {{PREFIX}}NS.MAIN;
 		String name = txt;
 		String hash = null;
-		Interwiki interwiki = null;
+		{{PREFIX}}Interwiki interwiki = null;
 
 		int ind = name.indexOf(':');
 		if(ind != -1) {
-			interwiki = Interwiki.fromPrefixOrNull(name.substring(0, ind));
+			interwiki = {{PREFIX}}Interwiki.fromPrefixOrNull(name.substring(0, ind));
 			if(interwiki != null) {
 				name = name.substring(ind+1);
 				ind = name.indexOf(':');
 			}
 		}
 		if(ind != -1) {
-			var potNs = NS.fromNameOrNull(name.substring(0, ind));
+			var potNs = {{PREFIX}}NS.fromNameOrNull(name.substring(0, ind));
 			if(potNs != null) {
 				name = name.substring(ind+1);
 				ns = potNs;
@@ -51,11 +51,11 @@ public class PageTitle implements Comparable<PageTitle>, ContainsPageRef {
 			hash = name.substring(ind+1);
 			name = name.substring(0, ind);
 		}
-		return new PageTitle(interwiki, ns, name, hash);
+		return new {{PREFIX}}PageTitle(interwiki, ns, name, hash);
 	}
 
-	public static PageTitle of(NS ns, String title) {
-		return new PageTitle(null, ns, title.replace('_', ' '), null);
+	public static {{PREFIX}}PageTitle of({{PREFIX}}NS ns, String title) {
+		return new {{PREFIX}}PageTitle(null, ns, title.replace('_', ' '), null);
 	}
 
 	@JsonValue
@@ -75,7 +75,7 @@ public class PageTitle implements Comparable<PageTitle>, ContainsPageRef {
 	public String toWikitextLink(boolean withNamespacePrefix) {
 		var sb = new StringBuilder()
 				.append("[[");
-		if(ns==NS.CATEGORY)
+		if(ns=={{PREFIX}}NS.CATEGORY)
 			sb.append(":"); //for Category links
 		sb.append(this.toFullTitle());
 		if(!withNamespacePrefix) {
@@ -87,7 +87,7 @@ public class PageTitle implements Comparable<PageTitle>, ContainsPageRef {
 	}
 
 	@Override
-	public int compareTo(PageTitle o) {
+	public int compareTo({{PREFIX}}PageTitle o) {
 		int res = ns.compareTo(o.ns);
 		if(res != 0) return res;
 		res = name.compareTo(o.name);
@@ -107,18 +107,18 @@ public class PageTitle implements Comparable<PageTitle>, ContainsPageRef {
 		}
 	}
 
-	public PageTitle withoutHash() {
+	public {{PREFIX}}PageTitle withoutHash() {
 		if(hash == null) return this;
-		return new PageTitle(interwiki, ns, name, null);
+		return new {{PREFIX}}PageTitle(interwiki, ns, name, null);
 	}
 
 	@Override
-	public PageRef toPageRef() {
-		return PageRef.of(this);
+	public {{PREFIX}}PageRef toPageRef() {
+		return {{PREFIX}}PageRef.of(this);
 	}
 
 	@Override
-	public PageTitle toPageTitle() {
+	public {{PREFIX}}PageTitle toPageTitle() {
 		return this;
 	}
 }

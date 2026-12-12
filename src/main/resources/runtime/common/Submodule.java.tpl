@@ -9,7 +9,7 @@ import lombok.ToString;
 @Getter
 @ToString
 @EqualsAndHashCode
-public class AAPISubmodule<KEY extends Enum<?>, MODULE extends AAPIModule> {
+public class {{PREFIX}}Submodule<KEY extends Enum<?>, MODULE extends {{PREFIX}}Module> {
 
 	private final KEY key;
 	private final MODULE value;

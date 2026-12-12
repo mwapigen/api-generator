@@ -19,7 +19,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * {@code package}, {@code classPrefix}, {@code repo} and {@code wikis}
  * (a list of {@code \{name, url\}} entries). All keys except {@code name},
  * {@code artifactId} and a non-empty {@code wikis} list are optional and fall
- * back to documented defaults.
+ * back to documented defaults. {@code classPrefix} (default: empty) is
+ * prepended to every generated class name, so a prefix namespaces the whole
+ * client vocabulary.
  */
 public record Config(
 	String name,
@@ -64,7 +66,7 @@ public record Config(
 			artifactId,
 			defaultString(text(tree, "groupId"), DEFAULT_GROUP_ID),
 			defaultString(text(tree, "package"), DEFAULT_GROUP_ID + "." + name),
-			defaultString(text(tree, "classPrefix"), "AAPI"),
+			defaultString(text(tree, "classPrefix"), ""),
 			defaultString(text(tree, "repo"), name + "-api"),
 			List.copyOf(wikis)
 		);

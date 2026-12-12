@@ -1,6 +1,6 @@
 package {{PACKAGE}}.responses;
 
-public interface IResponse<T extends IResponse<T>> {
+public interface {{PREFIX}}IResponse<T extends {{PREFIX}}IResponse<T>> {
 
 	public default void validate() {}
 

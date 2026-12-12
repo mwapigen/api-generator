@@ -101,7 +101,13 @@ public class APIParam {
 			cap = cap.substring(0, 1).toUpperCase() + cap.substring(1);
 			r.javaType = m.getJavaName() + cap;
 		} else {
-			r.javaType = r.type.getJavaType();
+			// the shared siteinfo enums are generated classes like everything
+			// else, so their type names carry the class prefix too
+			r.javaType = switch (r.type) {
+				case NAMESPACE -> m.getClassPrefix() + "NS";
+				case GROUP -> m.getClassPrefix() + "UserGroup";
+				default -> r.type.getJavaType();
+			};
 		}
 
 		r.javaValueType = r.javaType;

@@ -1,9 +1,9 @@
 package {{PACKAGE}}.common;
 
-public interface ContainsPageRef {
-	public PageRef toPageRef();
+public interface {{PREFIX}}ContainsPageRef {
+	public {{PREFIX}}PageRef toPageRef();
 
-	public default PageTitle toPageTitle() {
+	public default {{PREFIX}}PageTitle toPageTitle() {
 		return toPageRef().getTitle();
 	}
 }

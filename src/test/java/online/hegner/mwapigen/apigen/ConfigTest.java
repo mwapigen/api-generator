@@ -14,7 +14,7 @@ class ConfigTest {
 		assertEquals("testwiki-api", c.artifactId());
 		assertEquals("online.hegner.mwapigen", c.groupId());
 		assertEquals("online.hegner.mwapigen.testwiki", c.pkg());
-		assertEquals("AAPI", c.classPrefix());
+		assertEquals("", c.classPrefix());
 		assertEquals("testwiki-api", c.repo());
 		assertEquals(2, c.wikis().size());
 		assertEquals("PF", c.wikis().get(0).name());

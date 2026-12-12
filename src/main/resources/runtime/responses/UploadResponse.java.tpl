@@ -1,12 +1,12 @@
 package {{PACKAGE}}.responses;
 
-import {{PACKAGE}}.common.AnyJson;
+import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
 import lombok.Getter;
 import lombok.Setter;
 
 @Getter
 @Setter
-public class UploadResponse extends AnyJson implements IResponse<UploadResponse> {
+public class {{PREFIX}}UploadResponse extends {{PREFIX}}AnyJson implements {{PREFIX}}IResponse<{{PREFIX}}UploadResponse> {
 
 	@Override
 	public void validate() {

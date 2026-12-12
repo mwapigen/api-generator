@@ -13,7 +13,7 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuil
 import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
-import {{PACKAGE}}.Site;
+import {{PACKAGE}}.{{PREFIX}}Site;
 import {{PACKAGE}}.modules.{{PREFIX}}Json;
 import {{PACKAGE}}.modules.{{PREFIX}}Main;
 import {{PACKAGE}}.modules.{{PREFIX}}Query;
@@ -23,16 +23,16 @@ import {{PACKAGE}}.parameters.{{PREFIX}}MainAction.{{PREFIX}}MainActionModule;
 import {{PACKAGE}}.parameters.{{PREFIX}}MainErrorformat;
 import {{PACKAGE}}.parameters.{{PREFIX}}MainFormat.{{PREFIX}}MainFormatModule;
 import {{PACKAGE}}.parameters.{{PREFIX}}QueryTokensType;
-import {{PACKAGE}}.common.AAPIExceptions;
-import {{PACKAGE}}.common.AAPIExceptions.AAPIException;
-import {{PACKAGE}}.common.AAPIExceptions.AAPIMissingPageException;
-import {{PACKAGE}}.common.AAPIExceptions.AAPIRuntimeException;
-import {{PACKAGE}}.common.AAPIModule;
-import {{PACKAGE}}.common.Retry;
-import {{PACKAGE}}.common.Retry.RetryException;
-import {{PACKAGE}}.responses.AAPIWrappedResponse;
-import {{PACKAGE}}.responses.IResponse;
-import {{PACKAGE}}.responses.QueryResponse;
+import {{PACKAGE}}.common.{{PREFIX}}Exceptions;
+import {{PACKAGE}}.common.{{PREFIX}}Exceptions.{{PREFIX}}ApiException;
+import {{PACKAGE}}.common.{{PREFIX}}Exceptions.{{PREFIX}}MissingPageException;
+import {{PACKAGE}}.common.{{PREFIX}}Exceptions.{{PREFIX}}ApiRuntimeException;
+import {{PACKAGE}}.common.{{PREFIX}}Module;
+import {{PACKAGE}}.common.{{PREFIX}}Retry;
+import {{PACKAGE}}.common.{{PREFIX}}Retry.RetryException;
+import {{PACKAGE}}.responses.{{PREFIX}}WrappedResponse;
+import {{PACKAGE}}.responses.{{PREFIX}}IResponse;
+import {{PACKAGE}}.responses.{{PREFIX}}QueryResponse;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
@@ -45,9 +45,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Slf4j
 @RequiredArgsConstructor
-public class ApiExecutor {
+public class {{PREFIX}}ApiExecutor {
 
-	private final Site site;
+	private final {{PREFIX}}Site site;
 	private final String oauthToken;
 
 	private final static CloseableHttpClient client = HttpClients.custom()
@@ -65,7 +65,7 @@ public class ApiExecutor {
 			.formatversion({{PREFIX}}JsonFormatversion.V_2);
 
 	@SneakyThrows
-	public <T extends IResponse<T>> T run({{PREFIX}}MainActionModule action, Class<T> model) {
+	public <T extends {{PREFIX}}IResponse<T>> T run({{PREFIX}}MainActionModule action, Class<T> model) {
 		var res = jsonRequest(action, null, null);
 		try {
 			var result = JSON.treeToValue(res.result, model);
@@ -86,7 +86,7 @@ public class ApiExecutor {
 
 			return result;
 		} catch(MismatchedInputException e) {
-			throw new AAPIException("Failed to parse JSON:\n"+res.result, e);
+			throw new {{PREFIX}}ApiException("Failed to parse JSON:\n"+res.result, e);
 		}
 	}
 
@@ -98,7 +98,7 @@ public class ApiExecutor {
 			T result = JSON.treeToValue(res.result, model);
 			return new RequestResult<T>(res.response, result);
 		} catch(MismatchedInputException e) {
-			throw new AAPIException("Failed to parse JSON:\n"+res.result, e);
+			throw new {{PREFIX}}ApiException("Failed to parse JSON:\n"+res.result, e);
 		}
 	}
 
@@ -123,7 +123,7 @@ public class ApiExecutor {
 				.format(FORMAT)
 				.errorformat({{PREFIX}}MainErrorformat.PLAINTEXT);
 
-			main.buildRequest(new AAPIModule.RequestContext(this, request, "", forceNewToken.get()));
+			main.buildRequest(new {{PREFIX}}Module.RequestContext(this, request, "", forceNewToken.get()));
 			forceNewToken.set(false);
 
 			if(continueMap != null) {
@@ -136,9 +136,9 @@ public class ApiExecutor {
 
 				String content = EntityUtils.toString(resp.getEntity(), StandardCharsets.UTF_8);
 				if(resp.getCode()>=300)
-					throw new AAPIException("Status "+resp.getCode()+", Content:\n"+content);
+					throw new {{PREFIX}}ApiException("Status "+resp.getCode()+", Content:\n"+content);
 
-				var wrapper = JSON.readValue(content, AAPIWrappedResponse.class);
+				var wrapper = JSON.readValue(content, {{PREFIX}}WrappedResponse.class);
 
 				//print warnings
 				if(wrapper.getWarnings() != null) {
@@ -150,10 +150,10 @@ public class ApiExecutor {
 				if(wrapper.getErrors() != null && !wrapper.getErrors().isEmpty()) {
 					if(wrapper.getErrors().size() == 1) {
 						var err = wrapper.getErrors().getFirst();
-						throw AAPIExceptions.from(err);
+						throw {{PREFIX}}Exceptions.from(err);
 					}
 					else {
-						throw new AAPIExceptions.AAPIMultipleExceptions(wrapper.getErrors().stream().map(AAPIExceptions::from).toList());
+						throw new {{PREFIX}}Exceptions.{{PREFIX}}MultipleExceptions(wrapper.getErrors().stream().map({{PREFIX}}Exceptions::from).toList());
 					}
 				}
 				var result = wrapper.getOtherFields().get(mappedField==null?main.getAction().getKey().getJsonValue():mappedField);
@@ -162,24 +162,24 @@ public class ApiExecutor {
 		};
 
 		try {
-			return Retry.times(act, 10, 30, ctx -> {
-				if(ctx.getException() instanceof AAPIException aex && "badtoken".equals(aex.getAapiError().getCode())) {
+			return {{PREFIX}}Retry.times(act, 10, 30, ctx -> {
+				if(ctx.getException() instanceof {{PREFIX}}ApiException aex && "badtoken".equals(aex.getApiError().getCode())) {
 					forceNewToken.set(true);
 					ctx.setDoWait(false);
 				}
-				if(ctx.getException() instanceof AAPIMissingPageException) {
+				if(ctx.getException() instanceof {{PREFIX}}MissingPageException) {
 					ctx.setRetry(false);
 				}
 			});
 		} catch(RetryException e) {
-			if(!(e.getCause() instanceof AAPIMissingPageException))
-				log.error("Failed AAPI request with retry", e);
+			if(!(e.getCause() instanceof {{PREFIX}}MissingPageException))
+				log.error("Failed API request with retry", e);
 			throw e.getCause();
 		}
 	}
 
-	private static record RawRequestResult(AAPIWrappedResponse response, JsonNode result) {}
-	public static record RequestResult<T>(AAPIWrappedResponse response, T result) {}
+	private static record RawRequestResult({{PREFIX}}WrappedResponse response, JsonNode result) {}
+	public static record RequestResult<T>({{PREFIX}}WrappedResponse response, T result) {}
 
 	public String requestToken({{PREFIX}}QueryTokensType token, boolean forceNewToken) {
 		synchronized(tokens) {
@@ -201,20 +201,20 @@ public class ApiExecutor {
 						null
 					);
 
-				return Objects.requireNonNull(JSON.treeToValue(resp.result, QueryResponse.class)
+				return Objects.requireNonNull(JSON.treeToValue(resp.result, {{PREFIX}}QueryResponse.class)
 						.getTokens()
 						.get(token.getJsonValue()+"token"));
 			} catch(Exception e) {
-				throw new AAPIRuntimeException(e);
+				throw new {{PREFIX}}ApiRuntimeException(e);
 			}
 	}
 
 	@Getter
-	public static class UnsupportedModuleException extends AAPIRuntimeException {
+	public static class UnsupportedModuleException extends {{PREFIX}}ApiRuntimeException {
 		private final String module;
-		private final Site site;
+		private final {{PREFIX}}Site site;
 
-		public UnsupportedModuleException(String module, Site site) {
+		public UnsupportedModuleException(String module, {{PREFIX}}Site site) {
 			super("Module "+module+" is not supported by site "+site);
 			this.module = module;
 			this.site = site;

@@ -40,14 +40,14 @@ class EnforcementTest {
 	void generatedModuleHasSupportSet() throws Exception {
 		// uses output/ from an acceptance run (Part 1 Task 10)
 		var query = Path.of("output", "ttrpghistory", "src", "main", "java",
-			"online", "hegner", "mwapigen", "ttrpghistory", "modules", "AAPIQuery.java");
+			"online", "hegner", "mwapigen", "ttrpghistory", "modules", "Query.java");
 		assertTrue(Files.exists(query), "run the generator first (Part 1 Task 10)");
 		var src = Files.readString(query);
 		var matcher = Pattern.compile("supportedSites\\(\\)\\s*\\{[^}]*\\}").matcher(src);
-		assertTrue(matcher.find(), "AAPIQuery must render supportedSites()");
+		assertTrue(matcher.find(), "Query must render supportedSites()");
 		var body = matcher.group();
 		assertTrue(body.contains("Site.PF") || body.contains("Site.SF"),
-			"AAPIQuery must list configured sites: " + body);
+			"Query must list configured sites: " + body);
 	}
 
 	@Test
@@ -55,7 +55,7 @@ class EnforcementTest {
 	void singleWikiModuleRendersOneElementSet() throws Exception {
 		// AAPIPagetriageaction exists only on EN in the wikipedia config
 		var module = Path.of("output", "wikipedia", "src", "main", "java",
-			"online", "hegner", "mwapigen", "wikipedia", "modules", "AAPIPagetriageaction.java");
+			"online", "hegner", "mwapigen", "wikipedia", "modules", "Pagetriageaction.java");
 		assertTrue(Files.exists(module), "run the wikipedia generator first (Part 1 Task 10)");
 		var src = Files.readString(module);
 		var matcher = Pattern.compile("supportedSites\\(\\)\\s*\\{[^}]*\\}").matcher(src);

@@ -97,30 +97,30 @@ class ProjectWriterTest {
 		assertTrue(pom.contains("<version>" + Config.GENERATOR_VERSION + ".20261210</version>"));
 		assertFalse(pom.contains("{{"));
 		// runtime classes: substituted, not formatted
-		var client = Files.readString(pkgDir.resolve("MediaWikiClient.java"));
+		var client = Files.readString(pkgDir.resolve("MWMediaWikiClient.java"));
 		assertTrue(client.startsWith("package online.hegner.mwapigen.testwiki;"));
 		assertFalse(client.contains("{{"));
 		// all 19 runtime templates at their expected locations
-		for (var rel : List.of("ApiExecutor.java", "MediaWikiClient.java",
-			"common/AAPIExceptions.java", "common/AAPIModule.java",
-			"common/AAPISubmodule.java", "common/AAPITokenModule.java",
-			"common/AnyJson.java", "common/ContainsPageRef.java",
-			"common/PageRef.java", "common/PageTitle.java", "common/Retry.java",
-			"responses/AAPIWrappedResponse.java", "responses/DeleteResponse.java",
-			"responses/EditResponse.java", "responses/IResponse.java",
-			"responses/ParseResponse.java", "responses/QueryResponse.java",
-			"responses/UploadResponse.java", "responses/UserrightsResponse.java"))
+		for (var rel : List.of("MWApiExecutor.java", "MWMediaWikiClient.java",
+			"common/MWExceptions.java", "common/MWModule.java",
+			"common/MWSubmodule.java", "common/MWTokenModule.java",
+			"common/MWAnyJson.java", "common/MWContainsPageRef.java",
+			"common/MWPageRef.java", "common/MWPageTitle.java", "common/MWRetry.java",
+			"responses/MWWrappedResponse.java", "responses/MWDeleteResponse.java",
+			"responses/MWEditResponse.java", "responses/MWIResponse.java",
+			"responses/MWParseResponse.java", "responses/MWQueryResponse.java",
+			"responses/MWUploadResponse.java", "responses/MWUserrightsResponse.java"))
 			assertTrue(Files.exists(pkgDir.resolve(rel)), "missing runtime file " + rel);
-		var pageRef = Files.readString(pkgDir.resolve("common/PageRef.java"));
+		var pageRef = Files.readString(pkgDir.resolve("common/MWPageRef.java"));
 		assertTrue(pageRef.startsWith("package online.hegner.mwapigen.testwiki.common;"));
 		assertFalse(pageRef.contains("{{"));
 		// generated enums and modules
 		assertEquals("package online.hegner.mwapigen.testwiki;",
-			Files.readString(pkgDir.resolve("Site.java")).lines().findFirst().orElse(""));
-		assertTrue(Files.readString(pkgDir.resolve("common/NS.java"))
+			Files.readString(pkgDir.resolve("MWSite.java")).lines().findFirst().orElse(""));
+		assertTrue(Files.readString(pkgDir.resolve("common/MWNS.java"))
 			.startsWith("package online.hegner.mwapigen.testwiki.common;"));
-		assertTrue(Files.exists(pkgDir.resolve("common/Interwiki.java")));
-		assertTrue(Files.exists(pkgDir.resolve("common/UserGroup.java")));
+		assertTrue(Files.exists(pkgDir.resolve("common/MWInterwiki.java")));
+		assertTrue(Files.exists(pkgDir.resolve("common/MWUserGroup.java")));
 		var module = Files.readString(pkgDir.resolve("modules/MWQueryInfo.java"));
 		assertTrue(module.startsWith("package online.hegner.mwapigen.testwiki.modules;"));
 		assertFalse(module.contains("{{"));
@@ -133,7 +133,7 @@ class ProjectWriterTest {
 			"README must start with the heading (leading newline stripped)");
 		assertTrue(readme.contains("online.hegner.mwapigen:testwiki-api:"));
 		assertTrue(readme.contains("| PF | https://pathfinderwiki.com/w/api.php |"));
-		assertTrue(readme.contains("new MediaWikiClient(Site.PF, \"MyBot\", accessToken)"));
+		assertTrue(readme.contains("new MWMediaWikiClient(MWSite.PF, \"MyBot\", accessToken)"));
 		assertTrue(readme.contains("UnsupportedModuleException"));
 		// total file count: 19 runtime + Site + 3 siteinfo enums + module + its param enum
 		assertEquals(25, countFiles(outDir, "src/main/java"));

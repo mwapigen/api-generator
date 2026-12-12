@@ -46,31 +46,31 @@ a user password:
    (e.g. edit, move) and note the generated access token. The client
    authenticates with the Bearer scheme, so neither the consumer secret nor
    the access secret is needed.
-4. Pass the access token to the `MediaWikiClient` constructor:
+4. Pass the access token to the `@(cfg.classPrefix())MediaWikiClient` constructor:
 
 ```java
-var api = new MediaWikiClient(Site.PF, "MyBot", accessToken);
+var api = new @(cfg.classPrefix())MediaWikiClient(@(cfg.classPrefix())Site.PF, "MyBot", accessToken);
 ```
 
 ## Usage
 
-Everything starts from `MediaWikiClient`, a convenience facade over the raw generated API:
+Everything starts from `@(cfg.classPrefix())MediaWikiClient`, a convenience facade over the raw generated API:
 
 ```java
-var api = new MediaWikiClient(Site.PF, "MyBot", accessToken);
+var api = new @(cfg.classPrefix())MediaWikiClient(@(cfg.classPrefix())Site.PF, "MyBot", accessToken);
 
-// fetch the wikitext of a page (throws AAPIMissingPageException if it does not exist)
-String wikitext = api.getWikitext(PageTitle.of("Main Page"));
+// fetch the wikitext of a page (throws @(cfg.classPrefix())MissingPageException if it does not exist)
+String wikitext = api.getWikitext(@(cfg.classPrefix())PageTitle.of("Main Page"));
 
 // check existence without parsing the page
-boolean exists = api.exists(PageTitle.of("Main Page"));
+boolean exists = api.exists(@(cfg.classPrefix())PageTitle.of("Main Page"));
 
 // edit a page
-api.edit(PageTitle.of("Main Page"), "new content", "edit summary");
+api.edit(@(cfg.classPrefix())PageTitle.of("Main Page"), "new content", "edit summary");
 ```
 
 For everything else, build the generated modules fluently. Each module is a class
-named after its API path with the `@(cfg.classPrefix())` prefix (e.g.
+named after its API path (e.g.
 `@(cfg.classPrefix())Query`, `@(cfg.classPrefix())Parse`, `@(cfg.classPrefix())Edit`)
 and every parameter is a chainable setter that only accepts the values the API
 documents — enum parameters are generated as Java enums:
@@ -79,8 +79,8 @@ documents — enum parameters are generated as Java enums:
 var result = api.run(
 	@(cfg.classPrefix())Query.create()
 		.prop(@(cfg.classPrefix())QueryProp.create().info())
-		.titles(PageTitle.of("Main Page")),
-	QueryResponse.class
+		.titles(@(cfg.classPrefix())PageTitle.of("Main Page")),
+	@(cfg.classPrefix())QueryResponse.class
 );
 ```
 
@@ -89,9 +89,9 @@ requesting with the continue parameters until the API stops returning them and
 merges the pages into one response, so no pagination handling is needed.
 
 Errors are typed: the API error code is mapped to exceptions like
-`AAPIMissingPageException` (a page/title that does not exist), and multiple errors
-surface as `AAPIMultipleExceptions`. All of them extend
-`AAPIException`/`AAPIRuntimeException` from the `common` package.
+`@(cfg.classPrefix())MissingPageException` (a page/title that does not exist), and multiple errors
+surface as `@(cfg.classPrefix())MultipleExceptions`. All of them extend
+`@(cfg.classPrefix())ApiException`/`@(cfg.classPrefix())ApiRuntimeException` from the `common` package.
 
 ## Site restrictions
 
@@ -104,17 +104,16 @@ does not have it throws
 
 The client is sorted into a few packages:
 
-- the root package — the entry points: `MediaWikiClient` (high-level facade),
-  `ApiExecutor` (raw request execution) and `Site` (one constant per
+- the root package — the entry points: `@(cfg.classPrefix())MediaWikiClient` (high-level facade),
+  `@(cfg.classPrefix())ApiExecutor` (raw request execution) and `@(cfg.classPrefix())Site` (one constant per
   configured site, carrying its API URL).
-- `modules` — one class per API module, named after its path with the
-  `@(cfg.classPrefix())` prefix.
+- `modules` — one class per API module, named after its API path.
 - `parameters` — the generated parameter enums.
 - `common` — the shared value types:
-  - `PageRef` / `PageTitle` — typed page references; `PageTitle` parses full titles
-    including interwiki prefix and namespace, `PageRef` additionally carries a page id.
-  - `NS` — the merged namespaces of all covered sites (with per-site localized
+  - `@(cfg.classPrefix())PageRef` / `@(cfg.classPrefix())PageTitle` — typed page references; `@(cfg.classPrefix())PageTitle` parses full titles
+    including interwiki prefix and namespace, `@(cfg.classPrefix())PageRef` additionally carries a page id.
+  - `@(cfg.classPrefix())NS` — the merged namespaces of all covered sites (with per-site localized
     aliases where they differ).
-  - `Interwiki` — the merged interwiki map.
-  - `UserGroup` — the merged user groups.
-- `responses` — the response models (`QueryResponse`, `EditResponse`, ...).
+  - `@(cfg.classPrefix())Interwiki` — the merged interwiki map.
+  - `@(cfg.classPrefix())UserGroup` — the merged user groups.
+- `responses` — the response models (`@(cfg.classPrefix())QueryResponse`, `@(cfg.classPrefix())EditResponse`, ...).

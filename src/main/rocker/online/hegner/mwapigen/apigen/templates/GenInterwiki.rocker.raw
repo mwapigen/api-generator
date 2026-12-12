@@ -1,7 +1,7 @@
 @import online.hegner.mwapigen.apigen.model.APIInfo
 @import java.util.List
 
-@args(APIInfo info, String pkg)
+@args(APIInfo info, String pkg, String prefix)
 
 package @(pkg).common;
 
@@ -9,31 +9,31 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 import lombok.RequiredArgsConstructor;
 import lombok.Getter;
-import @(pkg).Site;
+import @(pkg).@(prefix)Site;
 
 @@Getter
 @@RequiredArgsConstructor
-public enum Interwiki {
+public enum @(prefix)Interwiki {
 	@for((it,iw):info.getInterwikis()) {
 		@iw.getJavaName()(
 			"@iw.getPrefix()",
 			"@iw.getUrl()",
-			@if(iw.getWiki()!=null){Site.@iw.getWiki().name()}else{null}
+			@if(iw.getWiki()!=null){@(prefix)Site.@iw.getWiki().name()}else{null}
 		)@if(it.last()){;}else{,}}
 
 	@@Getter(onMethod_=@@JsonValue)
 	private final String prefix;
 	private final String url;
-	private final Site site;
+	private final @(prefix)Site site;
 
-	public static Interwiki fromPrefix(String prefix) {
+	public static @(prefix)Interwiki fromPrefix(String prefix) {
 		var res = fromPrefixOrNull(prefix);
 		if(res == null)
 			throw new IllegalArgumentException("Unknown interwiki prefix "+prefix);
 		return res;
 	}
 
-	public static Interwiki fromPrefixOrNull(String prefix) {
+	public static @(prefix)Interwiki fromPrefixOrNull(String prefix) {
 		return switch(prefix) {
 			@for(iw:info.getInterwikis()) {
 				case "@iw.getPrefix()" -> @iw.getJavaName();}
