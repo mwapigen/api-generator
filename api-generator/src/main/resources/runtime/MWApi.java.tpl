@@ -27,8 +27,8 @@ public class MWApi {
 	private final String botname;
 	private final {{PREFIX}} api;
 
-	public MWApi(Wiki wiki, String botname, String oauthToken, String oauthSecret) {
-		this.api = new {{PREFIX}}(wiki, oauthToken, oauthSecret);
+	public MWApi(Wiki wiki, String botname, String oauthToken) {
+		this.api = new {{PREFIX}}(wiki, oauthToken);
 		this.botname = botname;
 	}
 

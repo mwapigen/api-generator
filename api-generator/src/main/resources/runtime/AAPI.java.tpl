@@ -49,7 +49,6 @@ public class {{PREFIX}} {
 
 	private final Wiki wiki;
 	private final String oauthToken;
-	private final String oauthSecret;
 
 	private final static CloseableHttpClient client = HttpClients.custom()
 			.setConnectionManager(PoolingHttpClientConnectionManagerBuilder.create()

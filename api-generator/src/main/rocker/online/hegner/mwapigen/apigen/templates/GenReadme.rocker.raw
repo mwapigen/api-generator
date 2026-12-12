@@ -43,12 +43,13 @@ a user password:
    recent changes and enjoy higher rate limits).
 3. On each wiki, register an owner-only OAuth consumer at
    `Special:OAuthConsumerRegistration`. Grant only the rights the bot needs
-   (e.g. edit, move) and note the generated consumer token/secret and the
-   access token/secret pair.
-4. Pass the access token and access secret to the `MWApi` constructor:
+   (e.g. edit, move) and note the generated access token. The client
+   authenticates with the Bearer scheme, so neither the consumer secret nor
+   the access secret is needed.
+4. Pass the access token to the `MWApi` constructor:
 
 ```java
-var api = new MWApi(Wiki.PF, "MyBot", accessToken, accessSecret);
+var api = new MWApi(Wiki.PF, "MyBot", accessToken);
 ```
 
 ## Usage
@@ -56,7 +57,7 @@ var api = new MWApi(Wiki.PF, "MyBot", accessToken, accessSecret);
 Everything starts from `MWApi`, a convenience facade over the raw generated API:
 
 ```java
-var api = new MWApi(Wiki.PF, "MyBot", accessToken, accessSecret);
+var api = new MWApi(Wiki.PF, "MyBot", accessToken);
 
 // fetch the wikitext of a page (throws AAPIMissingPageException if it does not exist)
 String wikitext = api.getWikitext(PageTitle.of("Main Page"));

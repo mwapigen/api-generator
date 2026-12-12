@@ -133,7 +133,7 @@ class ProjectWriterTest {
 			"README must start with the heading (leading newline stripped)");
 		assertTrue(readme.contains("online.hegner.mwapigen:testwiki-api:"));
 		assertTrue(readme.contains("| PF | https://pathfinderwiki.com/w/api.php |"));
-		assertTrue(readme.contains("new MWApi(Wiki.PF, \"MyBot\", accessToken, accessSecret)"));
+		assertTrue(readme.contains("new MWApi(Wiki.PF, \"MyBot\", accessToken)"));
 		assertTrue(readme.contains("UnsupportedEndpointException"));
 		// total file count: 19 runtime + Wiki + 3 siteinfo enums + module + its param enum
 		assertEquals(25, countFiles(outDir, "src/main/java"));
