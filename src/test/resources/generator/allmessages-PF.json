@@ -1,0 +1,62 @@
+{
+ "batchcomplete": true,
+ "query": {
+  "allmessages": [
+   {
+    "name": "apihelp-main-summary",
+    "normalizedname": "apihelp-main-summary",
+    "content": "Main module fixture summary."
+   },
+   {
+    "name": "apihelp-parse-summary",
+    "normalizedname": "apihelp-parse-summary",
+    "content": "Parses content and returns parser output."
+   },
+   {
+    "name": "apihelp-parse-param-text",
+    "normalizedname": "apihelp-parse-param-text",
+    "content": "Text to parse."
+   },
+   {
+    "name": "apihelp-parse-param-prop",
+    "normalizedname": "apihelp-parse-param-prop",
+    "content": "Which pieces of information to get."
+   },
+   {
+    "name": "apihelp-query-summary",
+    "normalizedname": "apihelp-query-summary",
+    "content": "Fetch data from and about MediaWiki."
+   },
+   {
+    "name": "apihelp-query+info-summary",
+    "normalizedname": "apihelp-query+info-summary",
+    "content": "Get basic page information."
+   },
+   {
+    "name": "apihelp-query+info-param-prop",
+    "normalizedname": "apihelp-query+info-param-prop",
+    "content": "Which additional properties to get."
+   },
+   {
+    "name": "apihelp-query+allcategories-summary",
+    "normalizedname": "apihelp-query+allcategories-summary",
+    "content": "Enumerate all categories."
+   },
+   {
+    "name": "apihelp-query+pageprops-summary",
+    "normalizedname": "apihelp-query+pageprops-summary",
+    "content": "Get page properties."
+   },
+   {
+    "name": "apihelp-missing-module-summary",
+    "normalizedname": "apihelp-missing-module-summary",
+    "missing": true
+   },
+   {
+    "name": "apihelp-parse-param-page",
+    "normalizedname": "apihelp-parse-param-page",
+    "content": "Parse the content of this page."
+   }
+  ]
+ }
+}

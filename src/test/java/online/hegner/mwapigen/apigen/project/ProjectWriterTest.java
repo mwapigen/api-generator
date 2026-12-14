@@ -1,0 +1,250 @@
+package online.hegner.mwapigen.apigen.project;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import online.hegner.mwapigen.apigen.Config;
+import online.hegner.mwapigen.apigen.model.APIModule;
+import online.hegner.mwapigen.apigen.model.APIInfo;
+import online.hegner.mwapigen.apigen.fetch.DTOs;
+import online.hegner.mwapigen.apigen.fetch.DTOs.GenAPIModule;
+import online.hegner.mwapigen.apigen.fetch.DTOs.GenAPIParameter;
+import online.hegner.mwapigen.apigen.fetch.DTOs.GenAPIParameter.GenAPIParameterType;
+
+class ProjectWriterTest {
+
+	private Config.WikiEntry pf = new Config.WikiEntry("PF", "https://pathfinderwiki.com/w/api.php");
+	private Config.WikiEntry sf = new Config.WikiEntry("SF", "https://starfinderwiki.com/w/api.php");
+
+	private Config cfg = new Config("testwiki", "testwiki-api",
+		"online.hegner.mwapigen", "online.hegner.mwapigen.testwiki", "MW", "testwiki-api",
+		List.of(pf, sf));
+
+	// ---- pure static helpers --------------------------------------------
+
+	@Test
+	void substitutesTokens() {
+		var out = ProjectWriter.substitute("package {{PACKAGE}}; class {{PREFIX}}Query {}",
+			"com.example.client", "MW");
+		assertEquals("package com.example.client; class MWQuery {}", out);
+	}
+
+	@Test
+	void formatsJava() {
+		var out = ProjectWriter.formatJava("class A {    int x; }");
+		assertTrue(out.contains("\t") || !out.contains("    "), "formatted: " + out);
+	}
+
+	@Test
+	void formatJavaPassthroughOnInvalidSource() {
+		var broken = "class { this is not java";
+		assertEquals(broken, ProjectWriter.formatJava(broken));
+	}
+
+	// ---- pom template on the classpath ----------------------------------
+
+	@Test
+	void pomTemplateIsFilteredAndTokenized() throws IOException {
+		// in unit tests target/classes IS the classpath, so this reads the
+		// Maven-filtered resource: ${...} versions resolved, {{...}} intact
+		String pom;
+		try (var in = ProjectWriter.class.getResourceAsStream("/templates/pom.xml.tpl")) {
+			assertNotNull(in, "pom.xml.tpl must be on the classpath");
+			pom = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+		}
+		// runtime tokens survive filtering
+		assertTrue(pom.contains("{{GROUP_ID}}"), "GROUP_ID token must survive filtering");
+		assertTrue(pom.contains("{{ARTIFACT_ID}}"));
+		assertTrue(pom.contains("{{VERSION}}"));
+		// build-time filtering resolved the dependency versions
+		assertFalse(pom.contains("${jackson.version}"),
+			"jackson version must be resolved by generator-build-time filtering");
+		assertFalse(pom.contains("${httpclient.version}"));
+		assertFalse(pom.contains("${lombok.version}"));
+		assertFalse(pom.contains("${commons-lang3.version}"));
+		assertFalse(pom.contains("${slf4j.version}"));
+		assertFalse(pom.contains("${jspecify.version}"));
+		assertTrue(pom.contains("<artifactId>jspecify</artifactId>"),
+			"generated code uses JSpecify nullness annotations");
+		assertTrue(pom.contains("<maven.compiler.release>21</maven.compiler.release>"));
+		assertTrue(pom.contains("<maven.compiler.proc>full</maven.compiler.proc>"));
+		assertTrue(pom.contains("<maven.compiler.parameters>true</maven.compiler.parameters>"),
+			"Jackson creator parameter names must be enabled");
+	}
+
+	// ---- full project write ----------------------------------------------
+
+	@Test
+	void writesCompleteProject(@TempDir Path tmp) throws IOException {
+		var outDir = tmp.resolve("client");
+		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
+		var modules = new LinkedHashMap<String, APIModule>();
+		modules.put("query+info", APIModule.create("MW",
+			perWiki(module("query+info",
+				param("prop", GenAPIParameterType.ENUM, List.of("url", "pageid")),
+				param("file", GenAPIParameterType.UPLOAD, List.of()))),
+			info));
+
+		new ProjectWriter().write(cfg, outDir, "20261210", info, modules);
+
+		var pkgDir = outDir.resolve("src/main/java/online/hegner/mwapigen/testwiki");
+		// pom
+		var pom = Files.readString(outDir.resolve("pom.xml"));
+		assertTrue(pom.contains("<groupId>online.hegner.mwapigen</groupId>"));
+		assertTrue(pom.contains("<artifactId>testwiki-api</artifactId>"));
+		assertTrue(pom.contains("<version>" + Config.GENERATOR_VERSION + ".20261210</version>"));
+		assertFalse(pom.contains("{{"));
+		// runtime classes: substituted, not formatted
+		var client = Files.readString(pkgDir.resolve("MWMediaWikiClient.java"));
+		assertTrue(client.startsWith("package online.hegner.mwapigen.testwiki;"));
+		assertFalse(client.contains("{{"));
+		var executor = Files.readString(pkgDir.resolve("MWApiExecutor.java"));
+		assertTrue(executor.contains("retryStrategy.execute"),
+			"executors must delegate retries to the pluggable strategy");
+		assertTrue(executor.contains("PageCache pageCache"),
+			"executors must accept a configurable page cache");
+		// all 33 runtime templates at their expected locations
+		for (var rel : List.of("MWApiExecutor.java", "MWMediaWikiClient.java",
+			"common/MWExceptions.java", "common/MWModule.java",
+			"common/MWSubmodule.java", "common/MWTokenModule.java",
+			"common/MWAnyJson.java", "common/MWContainsPageRef.java",
+			"common/MWJsonMerge.java", "common/MWPageCache.java",
+			"common/MWPageIdResolver.java", "common/MWPageRef.java",
+			"common/MWPageTitle.java", "common/MWRetry.java",
+			"common/MWRetryStrategy.java",
+			"responses/MWApiMessage.java", "responses/MWApiResponse.java",
+			"responses/MWContinuableResponse.java", "responses/MWWrappedResponse.java",
+			"responses/MWCategory.java", "responses/MWDeleteResponse.java",
+			"responses/MWEditResponse.java", "responses/MWImageInfo.java",
+			"responses/MWLogEvent.java", "responses/MWPage.java",
+			"responses/MWParseResponse.java", "responses/MWProtection.java",
+			"responses/MWQueryResponse.java", "responses/MWRecentChange.java",
+			"responses/MWRevision.java", "responses/MWUploadResponse.java",
+			"responses/MWUser.java", "responses/MWUserrightsResponse.java"))
+			assertTrue(Files.exists(pkgDir.resolve(rel)), "missing runtime file " + rel);
+		var pageRef = Files.readString(pkgDir.resolve("common/MWPageRef.java"));
+		assertTrue(pageRef.startsWith("package online.hegner.mwapigen.testwiki.common;"));
+		assertFalse(pageRef.contains("{{"));
+		// generated enums and modules
+		assertEquals("package online.hegner.mwapigen.testwiki;",
+			Files.readString(pkgDir.resolve("MWSite.java")).lines().findFirst().orElse(""));
+		assertTrue(Files.readString(pkgDir.resolve("common/MWNS.java"))
+			.startsWith("package online.hegner.mwapigen.testwiki.common;"));
+		assertTrue(Files.exists(pkgDir.resolve("common/MWInterwiki.java")));
+		assertTrue(Files.exists(pkgDir.resolve("common/MWUserGroup.java")));
+		var module = Files.readString(pkgDir.resolve("modules/MWQueryInfo.java"));
+		assertTrue(module.startsWith("package online.hegner.mwapigen.testwiki.modules;"));
+		assertFalse(module.contains("{{"));
+		assertTrue(module.contains("ctx.checkSupported(\"file\", MWSite.PF)"),
+			"selected parameters must be validated against the site:\n" + module);
+		assertTrue(module.contains("ctx.checkSupported(\"prop\", __value_prop.getSupportedSites())"),
+			"selected enum values must be validated against the site:\n" + module);
+		assertTrue(module.contains("ctx.addFileParameter(\"file\""),
+			"binary upload parameters must use multipart form data");
+		// enum parameter of the module
+		var enumSrc = Files.readString(pkgDir.resolve("parameters/MWQueryInfoProp.java"));
+		assertTrue(enumSrc.startsWith("package online.hegner.mwapigen.testwiki.parameters;"));
+		// README
+		var readme = Files.readString(outDir.resolve("README.md"));
+		assertTrue(readme.startsWith("# testwiki MediaWiki API Client"),
+			"README must start with the heading (leading newline stripped)");
+		assertTrue(readme.contains("online.hegner.mwapigen:testwiki-api:"));
+		assertTrue(readme.contains("| PF | https://pathfinderwiki.com/w/api.php |"));
+		assertTrue(readme.contains("new MWMediaWikiClient(MWSite.PF, \"MyBot\", accessToken)"));
+		assertTrue(readme.contains("UnsupportedModuleException"));
+		assertTrue(Files.exists(outDir.resolve("lombok.config")));
+		assertTrue(Files.exists(pkgDir.resolve("package-info.java")));
+		assertTrue(Files.exists(pkgDir.resolve("common/package-info.java")));
+		assertTrue(Files.exists(pkgDir.resolve("responses/package-info.java")));
+		assertTrue(Files.exists(pkgDir.resolve("modules/package-info.java")));
+		assertTrue(Files.exists(pkgDir.resolve("parameters/package-info.java")));
+		// total file count: 33 runtime + Site + 3 siteinfo enums + module
+		// + its param enum + 5 package-info files
+		assertEquals(44, countFiles(outDir, "src/main/java"));
+	}
+
+	@Test
+	void namespaceAliasesUseMapOfEntries(@TempDir Path tmp) throws IOException {
+		var outDir = tmp.resolve("client");
+		var info = APIInfo.create(cfg.wikis(),
+			List.of(siteinfo("pfwiki.com", "Project"), siteinfo("sfwiki.com", "Wikipedia")));
+		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+
+		var ns = Files.readString(outDir.resolve(
+			"src/main/java/online/hegner/mwapigen/testwiki/common/MWNS.java"));
+		assertTrue(ns.contains("Map.ofEntries("),
+			"namespace aliases must not be limited by Map.of's ten-pair arity");
+	}
+
+	// ---- helpers ---------------------------------------------------------
+
+	private long countFiles(Path root, String subdir) throws IOException {
+		try (var walk = Files.walk(root.resolve(subdir))) {
+			return walk.filter(Files::isRegularFile).count();
+		}
+	}
+
+	private DTOs.GenAPIResult siteinfo(String host) {
+		return siteinfo(host, "Project");
+	}
+
+	private DTOs.GenAPIResult siteinfo(String host, String projectName) {
+		var res = new DTOs.GenAPIResult();
+		var q = new DTOs.GenAPIQuery();
+		var namespaces = new LinkedHashMap<Integer, DTOs.GenAPINamespace>();
+		var main = new DTOs.GenAPINamespace();
+		main.setId(0);
+		main.setName("Main");
+		namespaces.put(0, main);
+		var project = new DTOs.GenAPINamespace();
+		project.setId(4);
+		project.setName(projectName);
+		project.setCanonical("Project");
+		namespaces.put(4, project);
+		q.setNamespaces(namespaces);
+		var iw = new DTOs.GenAPIInterwiki();
+		iw.setPrefix("pfw");
+		iw.setUrl("https://" + host + "/wiki/$1");
+		q.setInterwikimap(List.of(iw));
+		q.setUsergroups(List.of());
+		res.setQuery(q);
+		return res;
+	}
+
+	private GenAPIParameter param(String name, GenAPIParameterType type, List<String> enumValues) {
+		var p = new GenAPIParameter();
+		p.setName(name);
+		p.setEnumValues(enumValues);
+		switch (type) {
+			case ENUM -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.arrayNode()
+				.addAll(enumValues.stream().map(v -> tools.jackson.databind.node.JsonNodeFactory.instance.textNode(v))
+					.collect(java.util.stream.Collectors.toList())));
+			case STRING -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.textNode("string"));
+			default -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.textNode(type.getJsonValue()));
+		}
+		return p;
+	}
+
+	private GenAPIModule module(String path, GenAPIParameter... params) {
+		var m = new GenAPIModule();
+		m.setPath(path);
+		m.setPrefix("");
+		m.setParameters(new ArrayList<>(List.of(params)));
+		return m;
+	}
+
+	private java.util.Map<Config.WikiEntry, GenAPIModule> perWiki(GenAPIModule m) {
+		var map = new LinkedHashMap<Config.WikiEntry, GenAPIModule>();
+		map.put(pf, m);
+		return map;
+	}
+}

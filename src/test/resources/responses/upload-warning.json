@@ -1,0 +1,10 @@
+{
+  "result": "Warning",
+  "filename": "Example.jpg",
+  "filekey": "def456",
+  "sessionkey": "def456",
+  "warnings": {
+    "exists": "Example.jpg",
+    "duplicate": ["A.jpg", "B.jpg"]
+  }
+}

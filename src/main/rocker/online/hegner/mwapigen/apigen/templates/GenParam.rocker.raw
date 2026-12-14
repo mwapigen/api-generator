@@ -1,0 +1,127 @@
+@import online.hegner.mwapigen.apigen.model.APIParam
+@import com.google.common.base.CaseFormat
+
+@args(APIParam p, String pkg)
+
+package @(pkg).parameters;
+
+
+import com.fasterxml.jackson.annotation.JsonValue;
+import @(pkg).@(p.getModule().getClassPrefix())Site;
+import @(pkg).common.@(p.getModule().getClassPrefix())Module;
+import @(pkg).common.@(p.getModule().getClassPrefix())Submodule;
+@if(p.isSubmodule() && "main".equals(p.getModule().getPath()) && "action".equals(p.getRawName())) {
+import @(pkg).responses.@(p.getModule().getClassPrefix())ApiResponse;
+}
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+@for((it,v):p.getEnumValues()) {@if(p.isSubmodule()) {
+import @(pkg).modules.@v.getReferencedModule().getJavaName();}}
+
+@if(p.getDescription()!=null) {/**@p.getDescription()*/}
+@@Getter
+@@RequiredArgsConstructor
+public enum @p.getJavaType() {
+	@for((it,v):p.getEnumValues()) {
+		@if(v.getDescription()!=null) {/**@v.getDescription()*/}
+		@if(!v.getSupportedWikis().containsAll(p.getModule().getSupportedWikis())) {/** supported by: @for((i,w):v.getSupportedWikis()) {@if(!i.first()){, }@w.name()} */
+		}
+		@v.getSafeName()(
+			"@v.getValue()"
+			@if(p.isSubmodule()) {
+				, @(v.getReferencedModule().getJavaName()).class
+			}
+			, java.util.Set.of(@for((i,w):v.getSupportedWikis()) {@if(!i.first()){, }@(p.getModule().getClassPrefix())Site.@w.name()})
+		)@if(!it.last()){,}else{;}}
+
+	private final String jsonValue;
+	@if(p.isSubmodule()) {
+		private final Class<? extends @p.getJavaModuleType()> type;
+	}
+	private final java.util.Set<@(p.getModule().getClassPrefix())Site> supportedSites;
+	@if(p.isSubmodule()) {
+		public static interface @p.getJavaModuleType() extends @(p.getModule().getClassPrefix())Module {}
+
+		@if("main".equals(p.getModule().getPath()) && "action".equals(p.getRawName())) {
+		public static interface @(p.getModule().getClassPrefix())ResponseAction<T extends @(p.getModule().getClassPrefix())ApiResponse> extends @p.getJavaModuleType() {
+			Class<T> responseType();
+		}
+		}
+
+		@*
+		public static @p.getJavaType() fromType(@p.getJavaModuleType() @p.getSafeName()) @{
+			return switch(@p.getSafeName()) @{
+				@for(val:p.getEnumValues()) {
+					case @val.getReferencedModule().getJavaName() g -> @val.getSafeName();
+				}
+				default -> throw new IllegalArgumentException();
+			@};
+		@}
+
+		public static List<@p.getJavaType()> fromType(List<@p.getJavaModuleType()> @p.getSafeName()) @{
+			var result = new ArrayList<@p.getJavaType()>();
+			for(var v:@p.getSafeName()) @{
+				result.add(fromType(v));
+			@}
+			return result;
+		@}
+
+		public static List<@p.getJavaType()> fromType(@p.getJavaModuleType()... @p.getSafeName()) @{
+			var result = new ArrayList<@p.getJavaType()>();
+			for(var v:@p.getSafeName()) @{
+				result.add(fromType(v));
+			@}
+			return result;
+		@}
+		*@
+
+		public static class @p.getJavaSubmoduleType() extends @(p.getModule().getClassPrefix())Submodule<@p.getJavaType(), @p.getJavaModuleType()>{
+			public @p.getJavaSubmoduleType()(@p.getJavaType() k, @p.getJavaModuleType() v) @{
+				super(k,v);
+			@}
+		}
+
+		public static @p.getJavaSubmoduleType() createSubmodule(@p.getJavaModuleType() module) {
+			return new @p.getJavaSubmoduleType()(switch(module) @{
+				@for(val:p.getEnumValues()) {
+					case @val.getReferencedModule().getJavaName() g -> @val.getSafeName();}
+				default -> throw new IllegalArgumentException();
+			@}, module);
+		}
+
+		public static List<@p.getJavaSubmoduleType()> createSubmodule(@p.getJavaModuleType()... modules) @{
+			var result = new ArrayList<@p.getJavaSubmoduleType()>();
+			for(var v:modules) @{
+				result.add(createSubmodule(v));
+			@}
+			return result;
+		@}
+	}
+
+	@if(p.isMulti()) {
+		public static Builder builder() {
+			return new Builder();
+		}
+
+		public static class Builder @{
+			private EnumSet<@p.getJavaType()> set = EnumSet.noneOf(@(p.getJavaType()).class);
+
+			public @(p.getJavaType())[] build() {
+				return set.toArray(@(p.getJavaType())[]::new);
+			}
+
+			@for((it,v):p.getEnumValues()) {
+				@if(v.getDescription()!=null) {/**@v.getDescription()*/}
+				@if(!v.getSupportedWikis().containsAll(p.getModule().getSupportedWikis())) {/** supported by: @for((i,w):v.getSupportedWikis()) {@if(!i.first()){, }@w.name()} */
+				}
+				public Builder @v.getSafeName()() {
+					set.add(@v.getSafeName());
+					return this;
+				}
+			}
+		@}
+	}
+}

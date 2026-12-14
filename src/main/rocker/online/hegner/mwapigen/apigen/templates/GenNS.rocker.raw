@@ -1,0 +1,95 @@
+@import online.hegner.mwapigen.apigen.model.APIInfo
+@import java.util.List
+
+@args(APIInfo info, String pkg, String prefix)
+
+package @(pkg).common;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+import org.jspecify.annotations.Nullable;
+
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import @(pkg).@(prefix)Site;
+
+@@Getter
+@@RequiredArgsConstructor
+public enum @(prefix)NS {
+	@for((it,ns):info.getNamespaces()) {
+		@ns.getJavaName()(
+			@ns.getId(),
+			@ns.isTalk(),
+			"@ns.getPrefix()",
+			"@ns.getLabel()",
+			@if(ns.getAlternativeLabels() != null) {new EnumMap<>(Map.ofEntries(
+				@for((i,en):ns.getAlternativeLabels().entrySet()) {Map.entry(@(prefix)Site.@en.getKey().name(), "@en.getValue()")@if(!i.last()){,}}
+			))}else{null},
+			@if(ns.getAlternativePrefixes() != null) {new EnumMap<>(Map.ofEntries(
+				@for((i,en):ns.getAlternativePrefixes().entrySet()) {Map.entry(@(prefix)Site.@en.getKey().name(), "@en.getValue()")@if(!i.last()){,}}
+			))}else{null}
+		)@if(it.last()){;}else{,}}
+
+	private static final Map<String, @(prefix)NS> BY_NAME = new HashMap<>();
+
+	static {
+		for(var ns : values())
+			BY_NAME.putIfAbsent(ns.label.toLowerCase(Locale.ROOT), ns);
+		for(var ns : values()) {
+			if(ns.alternativeLabels == null)
+				continue;
+			for(var alt : ns.alternativeLabels.values())
+				BY_NAME.putIfAbsent(alt.toLowerCase(Locale.ROOT), ns);
+		}
+	}
+
+	private final int id;
+	private final boolean talk;
+	private final String prefix;
+	private final String label;
+	private final @@Nullable EnumMap<@(prefix)Site, String> alternativeLabels;
+	private final @@Nullable EnumMap<@(prefix)Site, String> alternativePrefixes;
+
+	@@JsonValue
+	public int getJsonValue() {
+		return id;
+	}
+
+	@@JsonCreator
+	public static @@Nullable @(prefix)NS fromJson(int id) {
+		try {
+			return fromId(id);
+		} catch(IllegalArgumentException e) {
+			// pages with invalid titles may carry a namespace this client does
+			// not know; keep the rest of the response usable
+			return null;
+		}
+	}
+
+	public static @(prefix)NS fromId(int id) {
+		return switch(id) {
+			@for(ns:info.getNamespaces()) {
+				case @ns.getId() -> @ns.getJavaName();}
+			default -> throw new IllegalArgumentException("Unknown namespace id "+id);
+		};
+	}
+
+	public static @(prefix)NS fromName(String name) {
+		@(prefix)NS result = fromNameOrNull(name);
+		if(result == null) {
+			throw new IllegalArgumentException("Unknown namespace name "+name);
+		}
+		return result;
+	}
+
+	public static @@Nullable @(prefix)NS fromNameOrNull(String name) {
+		if(name == null)
+			return null;
+		return BY_NAME.get(name.strip().toLowerCase(Locale.ROOT));
+	}
+}

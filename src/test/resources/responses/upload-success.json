@@ -1,0 +1,16 @@
+{
+  "result": "Success",
+  "filename": "Example.jpg",
+  "filekey": "abc123",
+  "sessionkey": "abc123",
+  "imageinfo": {
+    "timestamp": "2024-03-01T09:11:38Z",
+    "canonicaltitle": "File:Example.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/en/a/a9/Example.jpg",
+    "size": 25303,
+    "width": 300,
+    "height": 300,
+    "sha1": "60547092d6f5dd215c2a16a7ecff2367a3a60e44",
+    "mime": "image/jpeg"
+  }
+}

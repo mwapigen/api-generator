@@ -1,0 +1,19 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "main",
+        "path": "main",
+        "prefix": "",
+        "parameters": [
+          {
+            "name": "action",
+            "type": ["query", "parse"],
+            "submodules": {"query": "query", "parse": "parse"},
+            "required": true
+          }
+        ]
+      }
+    ]
+  }
+}

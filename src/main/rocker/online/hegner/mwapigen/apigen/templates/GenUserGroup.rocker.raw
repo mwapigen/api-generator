@@ -1,0 +1,39 @@
+@import online.hegner.mwapigen.apigen.model.APIInfo
+@import java.util.List
+
+@args(APIInfo info, String pkg, String prefix)
+
+package @(pkg).common;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+import @(pkg).@(prefix)Site;
+
+@@Getter
+@@RequiredArgsConstructor
+public enum @(prefix)UserGroup {
+	@for((it,iw):info.getUsergroups()) {
+		@iw.getJavaName()(
+			"@iw.getWikiName()"
+		),}
+	;
+
+	private final String name;
+
+	@@JsonValue
+	public String getJsonValue() {
+		return name;
+	}
+
+	@@JsonCreator
+	public static @(prefix)UserGroup fromJson(String name) {
+		for(var value : values()) {
+			if(value.getName().equals(name))
+				return value;
+		}
+		throw new IllegalArgumentException("Unknown user group "+name);
+	}
+}

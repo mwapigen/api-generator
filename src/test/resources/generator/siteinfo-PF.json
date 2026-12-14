@@ -1,0 +1,17 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "namespaces": {
+      "0": {"id": 0, "case": "first-letter", "name": "", "canonical": "", "content": true},
+      "14": {"id": 14, "case": "first-letter", "name": "Kategorie", "canonical": "Category"}
+    },
+    "interwikimap": [
+      {"prefix": "sf", "url": "https://starfinderwiki.com/wiki/$1", "local": true}
+    ],
+    "usergroups": [
+      {"name": "*"},
+      {"name": "sysop"},
+      {"name": "bureaucrat"}
+    ]
+  }
+}

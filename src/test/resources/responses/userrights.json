@@ -1,0 +1,7 @@
+{
+  "user": "Example",
+  "userid": 1234,
+  "added": ["sysop"],
+  "removed": ["bot"],
+  "watchuser": false
+}

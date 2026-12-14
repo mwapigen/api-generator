@@ -1,0 +1,17 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "pageprops",
+        "path": "query+pageprops",
+        "prefix": "pp",
+        "parameters": [
+          {
+            "name": "prop",
+            "type": "string"
+          }
+        ]
+      }
+    ]
+  }
+}

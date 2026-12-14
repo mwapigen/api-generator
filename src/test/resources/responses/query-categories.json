@@ -1,0 +1,24 @@
+{
+  "pages": [
+    {
+      "pageid": 736,
+      "ns": 0,
+      "title": "Albert Einstein",
+      "categories": [
+        {
+          "ns": 14,
+          "title": "Category:1879 births",
+          "sortkey": "323a444e50323a44",
+          "sortkeyprefix": "Einstein, Albert",
+          "timestamp": "2025-03-23T04:06:58Z",
+          "hidden": false
+        },
+        {
+          "ns": 14,
+          "title": "Category:1955 deaths",
+          "hidden": true
+        }
+      ]
+    }
+  ]
+}

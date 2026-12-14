@@ -1,0 +1,16 @@
+{
+  "batchcomplete": true,
+  "continue": { "rvcontinue": "20261019052723|1380977360", "continue": "||" },
+  "limits": { "revisions": 500 },
+  "warnings": [
+    { "code": "allcategories", "text": "clamped", "module": "query", "data": { "value": 500 } }
+  ],
+  "errors": [
+    { "code": "badtoken", "text": "Invalid CSRF token.", "module": "query", "data": { "token": "x" } }
+  ],
+  "query": {
+    "pages": [
+      { "pageid": 1, "ns": 0, "title": "A" }
+    ]
+  }
+}

@@ -1,0 +1,133 @@
+name: Clients
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: clients-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  clients:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [ttrpghistory, wikipedia]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # On a release, the tag is the project version. Do this before building
+      # so the shaded generator jar and all generated clients carry it.
+      - name: Set version from release tag
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          case "$VERSION" in
+            [0-9A-Za-z]*) ;;
+            *) echo "Release tag must start with a letter or digit: $RELEASE_TAG" >&2; exit 1 ;;
+          esac
+          case "$VERSION" in
+            *[!0-9A-Za-z._-]*) echo "Release tag contains unsupported characters: $RELEASE_TAG" >&2; exit 1 ;;
+          esac
+          mvn -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+
+      - name: Cache MediaWiki responses
+        uses: actions/cache@v4
+        with:
+          path: .cache/api
+          key: mwapi-${{ matrix.config }}-${{ hashFiles('configs/**', 'pom.xml') }}
+          restore-keys: |
+            mwapi-${{ matrix.config }}-
+
+      - name: Build generator
+        run: mvn -B -q clean package -DskipTests
+
+      # Pushes and manual runs build and compile both clients without touching
+      # the client repositories. The generator's compile check runs here.
+      - name: Build client ${{ matrix.config }}
+        if: github.event_name != 'release'
+        run: |
+          java -jar target/api-generator-*.jar \
+            --config configs/${{ matrix.config }}.yaml \
+            --out target/generated/${{ matrix.config }} \
+            --cache-dir .cache/api
+
+      - name: Configure git
+        if: github.event_name == 'release'
+        run: |
+          git config --global user.name "mwapi-generator-bot"
+          git config --global user.email "bot@users.noreply.github.com"
+
+      # Release-only: compare against the committed client and push only when
+      # the generated content differs.
+      - name: Detect changes for ${{ matrix.config }}
+        if: github.event_name == 'release'
+        id: detect
+        env:
+          GH_TOKEN: ${{ secrets.CLIENT_REPO_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          REPO=$(grep -E '^repo:' configs/${{ matrix.config }}.yaml | awk '{print $2}')
+          if [ -z "$REPO" ]; then REPO="${{ matrix.config }}-api"; fi
+          echo "repo=$OWNER/$REPO" >> "$GITHUB_OUTPUT"
+          gh repo view "$OWNER/$REPO" || gh repo create "$OWNER/$REPO" --public
+          rm -rf client-clone client-gen
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/$OWNER/$REPO.git" client-clone
+          if [ ! -f client-clone/pom.xml ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          COMMITTED_VERSION=$(cd client-clone && mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          java -jar target/api-generator-*.jar \
+            --config configs/${{ matrix.config }}.yaml \
+            --out client-gen \
+            --date "${COMMITTED_VERSION##*.}" \
+            --cache-dir .cache/api \
+            --skip-compile-check
+          # Generate outside the clone so ProjectWriter's directory wipe cannot
+          # remove .git, then sync only the generated tree into the clone.
+          rsync -a --delete --exclude=.git client-gen/ client-clone/
+          if [ -n "$(git -C client-clone status --porcelain)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Regenerate and push ${{ matrix.config }}
+        if: github.event_name == 'release' && steps.detect.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CLIENT_REPO_TOKEN }}
+        run: |
+          TODAY=$(date +%Y%m%d)
+          rm -rf client-gen
+          # No --skip-compile-check: the generator clean-compiles the
+          # regenerated client and exits 1 on failure, so a client that does
+          # not build is never committed, tagged or pushed.
+          java -jar target/api-generator-*.jar \
+            --config configs/${{ matrix.config }}.yaml \
+            --out client-gen \
+            --date "$TODAY" \
+            --cache-dir .cache/api
+          rsync -a --delete --exclude=.git client-gen/ client-clone/
+          (cd client-clone \
+            && git add -A \
+            && if git diff --cached --quiet; then echo "No client changes to commit"; exit 0; fi \
+            && git commit -m "Regenerated for $(date +%F)" \
+            && git tag "v$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)" \
+            && git push --follow-tags origin HEAD)

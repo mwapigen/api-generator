@@ -1,0 +1,62 @@
+{
+  "title": "Albert Einstein",
+  "pageid": 736,
+  "revid": 1391248899,
+  "text": "<p>Albert Einstein</p>",
+  "wikitext": "{{Infobox scientist}}",
+  "properties": {
+    "wikibase-shortdesc": "German-born theoretical physicist (1879-1955)",
+    "defaultsort": "Einstein, Albert",
+    "toc": "",
+    "page_image_free": "Albert_Einstein_Head_cleaned.jpg",
+    "wikibase_item": "Q937"
+  },
+  "categories": [
+    { "sortkey": "Einstein, Albert", "category": "1879 births" },
+    { "sortkey": "", "category": "Good articles", "hidden": true }
+  ],
+  "links": [
+    { "ns": 4, "title": "Wikipedia:Good articles*", "exists": true },
+    { "ns": 6, "title": "File:03 ALBERT EINSTEIN.ogg", "exists": false }
+  ],
+  "templates": [
+    { "ns": 10, "title": "Template:Infobox scientist", "exists": true }
+  ],
+  "images": ["Albert_Einstein_Head_cleaned.jpg"],
+  "externallinks": ["https://www.nobelprize.org/"],
+  "langlinks": [
+    {
+      "lang": "de",
+      "url": "https://de.wikipedia.org/wiki/Albert_Einstein",
+      "langname": "German",
+      "autonym": "Deutsch",
+      "title": "Albert Einstein"
+    }
+  ],
+  "iwlinks": [
+    { "prefix": "wikt", "url": "https://en.wiktionary.org/wiki/Einstein", "title": "wikt:Einstein" }
+  ],
+  "sections": [
+    { "toclevel": 1, "level": "2", "line": "Life", "number": "1", "index": "1", "byteoffset": 100, "anchor": "Life" }
+  ],
+  "headitems": [
+    { "tag": "meta", "content": "<meta name=\"x\">" }
+  ],
+  "displaytitle": "Albert Einstein",
+  "subtitle": "",
+  "modules": ["ext.cite.styles"],
+  "modulescripts": [],
+  "modulestyles": ["ext.cite.styles"],
+  "jsconfigvars": { "wgPageName": "Albert_Einstein" },
+  "encodedjsconfigvars": "{\"wgPageName\":\"Albert_Einstein\"}",
+  "indicators": { "top": "<span>top</span>" },
+  "limitreportdata": [],
+  "limitreporthtml": "<ul></ul>",
+  "tocdata": [],
+  "showtoc": true,
+  "parsewarnings": ["warning"],
+  "parsewarningshtml": ["<b>warning</b>"],
+  "parsetree": "<root></root>",
+  "textdeleted": false,
+  "textsuppressed": false
+}

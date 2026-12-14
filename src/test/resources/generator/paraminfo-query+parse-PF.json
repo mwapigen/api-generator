@@ -1,0 +1,14 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "parse",
+        "path": "query+parse",
+        "prefix": "",
+        "parameters": [
+          {"name": "text", "type": "text"}
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,469 @@
+@import online.hegner.mwapigen.apigen.model.APIModule
+@import online.hegner.mwapigen.apigen.model.APIModule.PageSetter
+@import org.apache.commons.lang3.StringUtils
+
+@args(APIModule m, String pkg)
+package @(pkg).modules;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BinaryOperator;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import lombok.NonNull;
+
+import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
+
+import @(pkg).@(m.getClassPrefix())Site;
+import @(pkg).common.@(m.getClassPrefix())Module;
+import @(pkg).common.@(m.getClassPrefix())Module.RequestContext;
+import @(pkg).common.@(m.getClassPrefix())Submodule;
+import @(pkg).common.@(m.getClassPrefix())TokenModule;
+import @(pkg).common.@(m.getClassPrefix())ContainsPageRef;
+import @(pkg).parameters.@(m.getClassPrefix())QueryTokensType;
+import @(pkg).common.@(m.getClassPrefix())NS;
+import @(pkg).common.@(m.getClassPrefix())UserGroup;
+@if(m.getResponseClass()!=null) {
+import @(pkg).responses.@m.getResponseClass();
+import @(pkg).parameters.@(m.getClassPrefix())MainAction.@(m.getClassPrefix())ResponseAction;
+}
+import org.jspecify.annotations.Nullable;
+@if(m.getResultKind() != APIModule.ResultKind.NONE) {
+import tools.jackson.databind.JsonNode;
+}
+@for(param:m.getParameters()) {
+	@if(param.requiresEnum()) {
+		import @(pkg).parameters.@param.getJavaType();@if(param.isSubmodule()) {
+			import @(pkg).parameters.@(param.getJavaType()).@param.getJavaModuleType();
+			import @(pkg).parameters.@(param.getJavaType()).@param.getJavaSubmoduleType();}}
+}
+@for((it,ref):m.getReferencedBy()) {
+	import @(pkg).parameters.@(ref.getJavaType()).@ref.getJavaModuleType();}
+
+
+@if(m.getDescription()!=null || !m.getHelpUrls().isEmpty() || m.getPhpPath()!=null) {/**
+@if(m.getDescription()!=null) { * @m.getDescription()
+}
+@if(!m.getHelpUrls().isEmpty()) { * <p>API documentation: @for((i,u):m.getHelpUrls()) {@if(!i.first()){ | }<a href="@u">@u</a>}
+}
+@if(m.getPhpPath()!=null) { * <p>MediaWiki source: <a href="https://github.com/wikimedia/mediawiki/blob/master/@m.getPhpPath()">@m.getPhpPath()</a>
+}
+ */
+}
+public class @m.getJavaName() implements @(m.getClassPrefix())Module
+@if(m.getOptionalParameters().stream().anyMatch(p->p.isToken())) {, @(m.getClassPrefix())TokenModule}
+@for((it,ref):m.getReferencedBy()) {, @ref.getJavaModuleType()}
+@if(m.getResponseClass()!=null) {, @(m.getClassPrefix())ResponseAction<@m.getResponseClass()>}
+@{
+
+	@if(m.getRequiredParameters().stream().anyMatch(p->p.getDescription()!=null)
+	|| (m.getPageSetter()!=null && m.getPageSetter().required() && m.getPageSetterDescription()!=null)) {
+	/**
+	@with?(set=m.getPageSetter()) {@if(set.required() && m.getPageSetterDescription()!=null) {
+	 * @@param @set.pageField() @m.getPageSetterDescription()
+	}}
+	@for(param:m.getRequiredParameters()) {@if(param.getDescription()!=null) {
+	 * @@param @param.getSafeName() @param.getFlatDescription()
+	}}
+	 */
+	}
+	public static @m.getJavaName() create(
+		@with?(set=m.getPageSetter()) {@if(set.required()) {
+			@@NonNull @(m.getClassPrefix())ContainsPageRef@if(set.multi()){...} @set.pageField()
+			@if(!m.getRequiredParameters().isEmpty()){,}
+		}}
+		@for((it,param):m.getRequiredParameters()) {
+			@@NonNull @param.getJavaParamValueType() @param.getSafeName()
+			@if(!it.last()){, }}
+	) @{
+		return new @m.getJavaName()(
+			@with?(set=m.getPageSetter()) {@if(set.required()) {
+				@set.pageField()
+				@if(!m.getRequiredParameters().isEmpty()){,}
+			}}
+			@for((it,param):m.getRequiredParameters()) {
+				@param.getSafeName()
+				@if(!it.last()){, }}
+		);
+	@}
+
+	private @m.getJavaName()(
+		@with?(set=m.getPageSetter()) {@if(set.required()) {
+			@@NonNull @(m.getClassPrefix())ContainsPageRef@if(set.multi()){...} @set.pageField()
+			@if(!m.getRequiredParameters().isEmpty()){,}
+		}}
+		@for((it,param):m.getRequiredParameters()) {
+			@@NonNull @param.getJavaParamValueType() @param.getSafeName()
+			@if(!it.last()){, }}
+	) @{
+		@with?(set=m.getPageSetter()) {@if(set.required()) {
+			@if(set.multi()) {
+				this.@set.pageField() = List.of(@set.pageField());
+			}
+			else {
+				this.@set.pageField() = @set.pageField();
+			}
+		}}
+
+		@for(param:m.getRequiredParameters()) {
+			@if(param.isSubmodule()) {
+				this.@param.getSafeName() = @(param.getJavaType()).createSubmodule(@param.getSafeName());
+			}
+			else if(param.isMulti()) {
+				this.@param.getSafeName() = List.of(@param.getSafeName());
+			}
+			else {
+				this.@param.getSafeName() = @param.getSafeName();
+			}}
+	@}
+
+	@for(param:m.getParameters()) {
+		@if(param.isRequired()) {private @param.getJavaValueType() @param.getSafeName();}
+		@if(!param.isRequired()) {private @param.getNullableJavaValueType() @param.getSafeName();}}
+	@if(m.getResultLimitParam()!=null) {
+	private @@Nullable Integer limitOverride;}
+	@with?(PageSetter set = m.getPageSetter()) {
+		private @if(!set.required()){@@Nullable }@if(set.multi()) {List<@(m.getClassPrefix())ContainsPageRef>}else{@(m.getClassPrefix())ContainsPageRef} @set.pageField();
+	}
+
+	@for(param:m.getParameters()) {
+		@if(!param.isRequired()){
+			@if(param.getDescription()!=null) {/**@param.getDescription()
+			*/
+			}
+			public @m.getJavaName() @param.getSafeName()(@param.getJavaParamValueType() @param.getSafeName()) @{
+				this.@param.getSafeName() =
+				@if(param.isMulti()) {List.of(}
+				@if(param.isSubmodule()) {@(param.getJavaType()).createSubmodule(}
+				@param.getSafeName()
+				@if(param.isSubmodule()) {)}
+				@if(param.isMulti()) {)}
+				;
+				return this;
+			@}
+
+			@if(param.isMulti()) {
+				@if(param.getDescription()!=null) {/**@param.getDescription()
+				*/
+				}
+				public @m.getJavaName() @param.getSafeName()(@param.getJavaParamValueType()... @param.getSafeName()) @{
+					this.@param.getSafeName() =
+					@if(param.isSubmodule()) {@(param.getJavaType()).createSubmodule(}
+					else {List.of(}
+					@param.getSafeName()
+					);
+					return this;
+				@}
+			}
+		}
+
+		@if(param.getDescription()!=null) {/**@param.getDescription()
+		*/
+		}
+		public @if(param.isRequired()){@param.getJavaValueType()}else{@param.getNullableJavaValueType()} get@StringUtils.capitalize(param.getSafeName())() @{
+			return this.@param.getSafeName();
+		@}
+	}
+
+	@with?(set=m.getPageSetter()) {
+		@if(!set.required()) {
+			public @m.getJavaName() @set.pageField()(@(m.getClassPrefix())ContainsPageRef @set.pageField()) @{
+				this.@set.pageField() = @if(set.multi()) {List.of(@set.pageField())}else{@set.pageField()};
+				return this;
+			@}
+
+			@if(set.multi()){
+				public @m.getJavaName() @set.pageField()(@(m.getClassPrefix())ContainsPageRef... @set.pageField()) @{
+					this.@set.pageField() = List.of(@set.pageField());
+					return this;
+				@}
+			}
+		}
+		public @if(!set.required()){@@Nullable }@if(set.multi()){List<@(m.getClassPrefix())ContainsPageRef>}else{@(m.getClassPrefix())ContainsPageRef} get@StringUtils.capitalize(set.pageField())() @{
+			return this.@set.pageField();
+		@}
+	}
+
+	@@Override
+
+	public java.util.Set<@(m.getClassPrefix())Site> supportedSites() @{
+		return java.util.Set.of(@for((it,w):m.getSupportedWikis()) {@if(!it.first()){, }@(m.getClassPrefix())Site.@w.name()});
+	@}
+
+	@if(m.getResponseClass()!=null) {
+	@@Override
+
+	public Class<@m.getResponseClass()> responseType() @{
+		return @(m.getResponseClass()).class;
+	@}
+	}
+
+	@if(m.getResultContinueParam()!=null && m.getResultKind() != APIModule.ResultKind.NONE) {
+	@@Override
+
+	public String continuationKey() @{
+		return "@m.getResultContinueParam().getPrefixedRawName()";
+	@}
+	}
+
+	@if(m.getResultLimitParam()!=null && m.getResultKind() != APIModule.ResultKind.NONE) {
+	@@Override
+
+	public @@Nullable Long requestedLimit() @{
+		return @(m.getResultLimitParam().getSafeName()) == null ? null : @(m.getResultLimitParam().getSafeName()).longValue();
+	@}
+
+	@@Override
+
+	public void applyLimitOverride(@@Nullable Integer limit) @{
+		this.limitOverride = limit;
+	@}
+	}
+
+	@if(m.getResultKind() == APIModule.ResultKind.LIST) {
+	@@Override
+
+	public long countResults(@@Nullable JsonNode response) @{
+		if(response == null)
+			return 0L;
+		var value = response.path("@m.getResultField()");
+		@if("querypage".equals(m.getResultField())) {
+		value = value.path("results");
+		}
+		if(value.isMissingNode() || value.isNull())
+			value = response.path("pages");
+		if(value.isMissingNode() || value.isNull())
+			return 0L;
+		return value.size();
+	@}
+	}
+	@if(m.getResultKind() == APIModule.ResultKind.META) {
+	@@Override
+
+	public long countResults(@@Nullable JsonNode response) @{
+		if(response == null)
+			return 0L;
+		var value = response.path("@m.getResultField()");
+		if(value.isMissingNode() || value.isNull())
+			return 0L;
+		return value.isArray() ? value.size() : 1L;
+	@}
+	}
+	@if(m.getResultKind() == APIModule.ResultKind.PROP) {
+	@@Override
+
+	public long countResults(@@Nullable JsonNode response) @{
+		if(response == null)
+			return 0L;
+		long count = 0L;
+		var pages = response.path("pages");
+		for(var page : pages) {
+			var value = page.path("@m.getResultField()");
+			if(value.isMissingNode() || value.isNull())
+				continue;
+			count += value.isArray() ? value.size() : 1L;
+		}
+		return count;
+	@}
+	}
+
+	public String toString() @{
+		var sb = new StringBuilder()
+			.append("@m.getJavaName()(");
+
+		@with?(set=m.getPageSetter()) {
+			@{
+			var __page_@(set.pageField()) = @set.pageField();
+			if(__page_@(set.pageField()) != null) @{
+				sb.append("@set.pageField()=").append(__page_@(set.pageField())).append(", ");
+			@}
+			@}
+		}
+
+		@for(param:m.getParameters()) {
+			@{
+			var @param.getLocalName() = @param.getSafeName();
+			if(@param.getLocalName() != null) @{
+				@if(param.isUpload()) {
+					sb.append("@param.getPrefixedRawName()")
+						.append("=<")
+						.append(@(param.getLocalName()).length)
+						.append(" bytes>");
+				}
+				else if(param.isSubmodule()) {
+					sb.append("@param.getPrefixedRawName()")
+						.append("=")
+						@if(param.isMulti()) {
+							.append(@(param.getLocalName()).stream().map(v->v.getValue().toString()).collect(Collectors.joining("|")));
+						}
+						else {
+							.append(@(param.getLocalName()).getValue().toString());
+						}
+				}
+				else {
+					sb.append("@param.getPrefixedRawName()").append("=").append(@param.getJsonValue(param.getLocalName()));
+				}
+				sb.append(", ");
+			@}
+			@}
+		}
+
+		return sb.append(")").toString();
+	@}
+
+	@@Override
+
+	public void buildRequest(RequestContext ctx) @{
+		@with?(set=m.getPageSetter()) {
+			@{
+			var __page_@(set.pageField()) = @set.pageField();
+			if(__page_@(set.pageField()) != null) @{
+				@if(set.multi()) {
+					if(__page_@(set.pageField()).stream().allMatch(cpr->cpr.requirePageRef().hasId())) @{
+						String val = __page_@(set.pageField()).stream().map(p->Integer.toString(p.requirePageRef().getId())).collect(Collectors.joining("|"));
+						ctx.addParameter("@m.getPrefix()@set.idField()", val);
+					@}
+					else @{
+						String val = __page_@(set.pageField()).stream().map(p->p.requirePageTitle().toFullTitle()).collect(Collectors.joining("|"));
+						ctx.addParameter("@m.getPrefix()@set.pageField()", val);
+					@}
+				}
+				else {
+					var ref = __page_@(set.pageField()).requirePageRef();
+					if(ref.hasId()) @{
+						ctx.addParameter("@m.getPrefix()@set.idField()", ref.getId());
+					@}
+					else @{
+						ctx.addParameter("@m.getPrefix()@set.pageField()", __page_@(set.pageField()).requirePageTitle().toFullTitle());
+					@}
+				}
+			@}
+			@}
+		}
+
+		@for(param:m.getParameters()) {
+			@if(param.isToken()) {
+				ctx.checkSupported("@param.getPrefixedRawName()"@for(w:param.getSupportedWikis()){, @(m.getClassPrefix())Site.@w.name()});
+				@param.getSafeName() = ctx.requestToken(@(m.getClassPrefix())QueryTokensType.@param.getTokenType().name());
+			}
+
+			@if(param.equals(m.getResultLimitParam())) {
+				Number effectiveLimit = limitOverride;
+				if(effectiveLimit == null)
+					effectiveLimit = @(param.getSafeName());
+				if(effectiveLimit != null) {
+					ctx.checkSupported("@param.getPrefixedRawName()"@for(w:param.getSupportedWikis()){, @(m.getClassPrefix())Site.@w.name()});
+					ctx.addParameter("@param.getPrefixedRawName()", effectiveLimit);
+				}
+				@if(param.isLimitType()) {
+				if(effectiveLimit == null) {
+					ctx.checkSupported("@param.getPrefixedRawName()"@for(w:param.getSupportedWikis()){, @(m.getClassPrefix())Site.@w.name()});
+					ctx.addParameter("@param.getPrefixedRawName()", "max");
+				}
+				}
+				@if(!param.isLimitType() && param.getMaxValue() != null) {
+				if(effectiveLimit == null) {
+					ctx.checkSupported("@param.getPrefixedRawName()"@for(w:param.getSupportedWikis()){, @(m.getClassPrefix())Site.@w.name()});
+					ctx.addParameter("@param.getPrefixedRawName()", @(param.getMaxValue()));
+				}
+				}
+			}
+			@if(!param.equals(m.getResultLimitParam())) {
+				@{
+				var @param.getLocalName() = @param.getSafeName();
+				if(@param.getLocalName() != null) @{
+					@if(param.requiresEnum()) {
+						@if(param.isMulti()) {
+							@if(param.isSubmodule()) {
+								@(param.getLocalName()).forEach(v -> ctx.checkSupported("@param.getPrefixedRawName()", v.getKey().getSupportedSites()));
+							}
+							else {
+								@(param.getLocalName()).forEach(v -> ctx.checkSupported("@param.getPrefixedRawName()", v.getSupportedSites()));
+							}
+						}
+						else if(param.isSubmodule()) {
+							ctx.checkSupported("@param.getPrefixedRawName()", @(param.getLocalName()).getKey().getSupportedSites());
+						}
+						else {
+							ctx.checkSupported("@param.getPrefixedRawName()", @(param.getLocalName()).getSupportedSites());
+						}
+					}
+					else {
+						ctx.checkSupported("@param.getPrefixedRawName()"@for(w:param.getSupportedWikis()){, @(m.getClassPrefix())Site.@w.name()});
+					}
+					@if(param.isUpload()) {
+						ctx.addFileParameter("@param.getPrefixedRawName()", @(param.getLocalName()), "@param.getSafeName()");
+					}
+					else if(param.isSubmodule()) {
+						ctx.addParameter("@param.getPrefixedRawName()", @param.getJsonValue(param.getLocalName()));
+						var subCtx = ctx@if(param.getSubmoduleParamPrefix()!=null){.appendParamPrefix("@param.getSubmoduleParamPrefix()")};
+						@if(param.isMulti()) {
+							@(param.getLocalName()).forEach(v->v.getValue().buildRequest(subCtx));
+						}
+						else {
+							@(param.getLocalName()).getValue().buildRequest(subCtx);
+						}
+					}
+					else {
+						ctx.addParameter("@param.getPrefixedRawName()", @param.getJsonValue(param.getLocalName()));
+					}
+				@}
+				@}
+			}
+		}
+	@}
+
+
+	private final Builder builder = new Builder();
+
+	@@Override
+
+	public Builder builder() {
+		return builder;
+	}
+
+	private class Builder extends @(m.getClassPrefix())Module.Builder {
+		@@Override
+
+		public void forEachModule(Consumer<@(m.getClassPrefix())Module> c) @{
+			c.accept(@(m.getJavaName()).this);
+			@for(param:m.getParameters()) {@if(param.isSubmodule()) {
+				if(@param.getSafeName() != null) @{
+					@if(param.isMulti()) {
+						@(param.getSafeName()).forEach(v->v.getValue().builder().forEachModule(c));
+					}
+					else {
+						@(param.getSafeName()).getValue().builder().forEachModule(c);
+					}
+				@}}}
+		@}
+
+		@@Override
+
+		public <T> T mapReduce(Function<@(m.getClassPrefix())Module, T> map, BinaryOperator<T> reduce) @{
+			T value = map.apply(@(m.getJavaName()).this);
+			@for(param:m.getParameters()) {@if(param.isSubmodule()) {
+				if(@param.getSafeName() != null) @{
+					@if(param.isMulti()) {
+						if(!@(param.getSafeName()).isEmpty()) @{
+							value = reduce.apply(value, @(param.getSafeName()).stream().map(e->e.getValue()).map(map).reduce(reduce).get());
+						@}
+					}
+					else {
+						value = reduce.apply(value, @(param.getSafeName()).getValue().builder().mapReduce(map, reduce));
+					}
+				@}}}
+
+			return value;
+		@}
+
+		@@Override
+
+		protected boolean internalRequiresPost() @{
+			return @m.requiresPost();
+		@}
+	}
+@}

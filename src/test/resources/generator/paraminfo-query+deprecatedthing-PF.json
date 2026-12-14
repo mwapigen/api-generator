@@ -1,0 +1,15 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "deprecatedthing",
+        "path": "query+deprecatedthing",
+        "prefix": "dt",
+        "deprecated": true,
+        "parameters": [
+          {"name": "dtx", "type": "string"}
+        ]
+      }
+    ]
+  }
+}

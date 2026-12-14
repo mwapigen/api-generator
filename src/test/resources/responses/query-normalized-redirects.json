@@ -1,0 +1,23 @@
+{
+  "normalized": [
+    { "fromencoded": false, "from": "main page", "to": "Main page" }
+  ],
+  "redirects": [
+    { "from": "USA", "to": "United States" },
+    { "from": "Main page", "to": "Main Page" }
+  ],
+  "converted": [
+    { "from": "Main page", "to": "Main page" }
+  ],
+  "interwiki": [
+    { "title": "en:Main Page", "iw": "en", "url": "https://en.wikipedia.org/wiki/Main_Page" }
+  ],
+  "badrevids": [
+    { "revid": 999999999, "missing": true }
+  ],
+  "pageids": ["3434750", "15580374"],
+  "pages": [
+    { "pageid": 3434750, "ns": 0, "title": "United States" },
+    { "pageid": 15580374, "ns": 0, "title": "Main Page" }
+  ]
+}

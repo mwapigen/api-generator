@@ -1,0 +1,32 @@
+{
+  "pages": [
+    {
+      "pageid": 586539,
+      "ns": 6,
+      "title": "File:Example.jpg",
+      "imagerepository": "local",
+      "imageinfo": [
+        {
+          "timestamp": "2024-03-01T09:11:38Z",
+          "user": "JPxG",
+          "size": 25303,
+          "width": 300,
+          "height": 300,
+          "url": "https://upload.wikimedia.org/wikipedia/en/a/a9/Example.jpg",
+          "descriptionurl": "https://en.wikipedia.org/wiki/File:Example.jpg",
+          "descriptionshorturl": "https://en.wikipedia.org/wiki/Special:Redirect/page/586539",
+          "sha1": "60547092d6f5dd215c2a16a7ecff2367a3a60e44",
+          "mime": "image/jpeg",
+          "mediatype": "BITMAP",
+          "metadata": [
+            { "name": "ImageDescription", "value": "Example" },
+            { "name": "JPEGFileComment", "value": ["a", "b"] }
+          ],
+          "extmetadata": {
+            "LicenseShortName": { "value": "CC0", "source": "commons" }
+          }
+        }
+      ]
+    }
+  ]
+}

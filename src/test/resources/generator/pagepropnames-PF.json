@@ -1,0 +1,9 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pagepropnames": [
+      {"propname": "displaytitle"},
+      {"propname": "hiddencat"}
+    ]
+  }
+}

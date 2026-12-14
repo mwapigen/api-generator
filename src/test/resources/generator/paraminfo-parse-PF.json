@@ -1,0 +1,15 @@
+{
+  "paraminfo": {
+    "modules": [
+      {
+        "name": "parse",
+        "path": "parse",
+        "prefix": "",
+        "parameters": [
+          {"name": "text", "type": "text"},
+          {"name": "group", "type": ["sysop", "bureaucrat"]}
+        ]
+      }
+    ]
+  }
+}

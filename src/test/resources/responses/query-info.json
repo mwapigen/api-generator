@@ -1,0 +1,27 @@
+{
+  "pages": [
+    {
+      "pageid": 736,
+      "ns": 0,
+      "title": "Albert Einstein",
+      "contentmodel": "wikitext",
+      "pagelanguage": "en",
+      "pagelanguagehtmlcode": "en",
+      "pagelanguagedir": "ltr",
+      "touched": "2026-12-13T06:07:31Z",
+      "lastrevid": 1391248899,
+      "length": 243405,
+      "protection": [
+        { "type": "edit", "level": "autoconfirmed", "expiry": "infinity" },
+        { "type": "move", "level": "sysop", "expiry": "infinity" }
+      ],
+      "restrictiontypes": ["edit", "move"],
+      "watched": false,
+      "fullurl": "https://en.wikipedia.org/wiki/Albert_Einstein",
+      "editurl": "https://en.wikipedia.org/w/index.php?title=Albert_Einstein&action=edit",
+      "canonicalurl": "https://en.wikipedia.org/wiki/Albert_Einstein",
+      "displaytitle": "Albert Einstein",
+      "customdata": { "a": "b" }
+    }
+  ]
+}

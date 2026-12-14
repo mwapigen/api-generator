@@ -1,0 +1,57 @@
+@import online.hegner.mwapigen.apigen.model.APIInfo
+@import java.util.List
+
+@args(APIInfo info, String pkg, String prefix)
+
+package @(pkg).common;
+
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonValue;
+
+import lombok.RequiredArgsConstructor;
+import lombok.Getter;
+import org.jspecify.annotations.Nullable;
+import @(pkg).@(prefix)Site;
+
+@@Getter
+@@RequiredArgsConstructor
+public enum @(prefix)Interwiki {
+	@for((it,iw):info.getInterwikis()) {
+		@iw.getJavaName()(
+			"@iw.getPrefix()",
+			"@iw.getUrl()",
+			@if(iw.getWiki()!=null){@(prefix)Site.@iw.getWiki().name()}else{null}
+		)@if(!it.last()){,}}
+	;
+
+	private final String prefix;
+	private final String url;
+	private final @@Nullable @(prefix)Site site;
+
+	@@JsonValue
+	public String getJsonValue() {
+		return prefix;
+	}
+
+	@@JsonCreator
+	public static @(prefix)Interwiki fromJson(String prefix) {
+		return fromPrefix(prefix);
+	}
+
+	public static @(prefix)Interwiki fromPrefix(String prefix) {
+		var res = fromPrefixOrNull(prefix);
+		if(res == null)
+			throw new IllegalArgumentException("Unknown interwiki prefix "+prefix);
+		return res;
+	}
+
+	public static @@Nullable @(prefix)Interwiki fromPrefixOrNull(String prefix) {
+		if(prefix == null)
+			return null;
+		var key = prefix.strip();
+		for(var iw : values())
+			if(iw.prefix.equalsIgnoreCase(key))
+				return iw;
+		return null;
+	}
+}

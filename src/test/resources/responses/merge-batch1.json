@@ -1,0 +1,15 @@
+{
+  "normalized": [
+    { "from": "a", "to": "A" }
+  ],
+  "pages": [
+    {
+      "pageid": 1,
+      "ns": 0,
+      "title": "A",
+      "revisions": [
+        { "revid": 10, "contentmodel": "wikitext" }
+      ]
+    }
+  ]
+}

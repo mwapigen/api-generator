@@ -1,0 +1,23 @@
+{
+  "querypage": {
+    "name": "Ancientpages",
+    "cached": true,
+    "cachedtimestamp": "2026-12-08T01:03:42Z",
+    "maxresults": 5000,
+    "results": [
+      {
+        "value": "1426564071",
+        "timestamp": "2015-03-17T03:47:51Z",
+        "ns": 0,
+        "title": "Bitter ash"
+      },
+      {
+        "value": "1429583382",
+        "timestamp": "2015-04-21T02:29:42Z",
+        "ns": 0,
+        "title": "Perennial veldtgrass",
+        "databaseResult": { "qc_type": "redirect" }
+      }
+    ]
+  }
+}
