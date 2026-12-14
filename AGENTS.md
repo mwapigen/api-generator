@@ -31,7 +31,7 @@ java -jar target/api-generator-*.jar \
 ## Architecture
 
 - Entry point: `Main` (picocli) → `Config` → `Generator` → `ProjectWriter`.
-- `Generator` fetches siteinfo/paraminfo, walks the module graph, injects documentation from `meta=allmessages`, and applies special cases.
+- `Generator` fetches siteinfo/paraminfo (paraminfo batched up to 50 modules per request), walks the module graph, injects documentation from `meta=allmessages`, and applies special cases.
 - `model/`: `APIInfo` merges NS/Interwiki/UserGroup; `APIModule` merges modules and extracts page/continue/limit parameters; `APIParam` merges parameters and derives Java names.
 - `src/main/resources/runtime/**`: static runtime classes copied with `{{PACKAGE}}`/`{{PREFIX}}` substitution only; not formatter-processed.
 - `src/main/rocker/**/*.rocker.raw`: generated modules/enums/README; rendered then formatted with google-java-format AOSP.

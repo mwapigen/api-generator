@@ -36,8 +36,9 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Orchestrates the multi-wiki paraminfo walk: fetches siteinfo for every
  * configured wiki, walks the module graph from {@code main} across all wikis
- * in parallel (each module is merged from the per-wiki definitions), applies
- * the special cases ported from bots-parent {@code handleSpecialCases}
+ * in batches of up to {@link #PARAMINFO_BATCH_SIZE} modules per request (each
+ * module is merged from the per-wiki definitions), applies the special cases
+ * ported from bots-parent {@code handleSpecialCases}
  * (pageprops enum from {@code list=pagepropnames}, user-group unification)
  * and links submodule references in a second pass.
  *
@@ -55,6 +56,9 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public class Generator {
+
+	/** maximum number of modules paraminfo is asked for in one request */
+	public static final int PARAMINFO_BATCH_SIZE = 50;
 
 	/** abstraction over {@link Fetcher#getJson} so tests can serve fixtures */
 	public interface JsonSource {
@@ -99,35 +103,36 @@ public class Generator {
 	 * module graph, keyed by module path (e.g. {@code query+info}).
 	 *
 	 * <p>The walk starts at {@code main}; its submodule parameters pull in the
-	 * next level of modules, and so on. Submodule references are linked in a
-	 * second pass in which every module is resolved exactly once; modules
-	 * that are only fetched lazily during that pass (because they are the
-	 * target of a submodule parameter) are picked up by the work list.
+	 * next level of modules, and so on. Requests are grouped into batches of
+	 * up to {@link #PARAMINFO_BATCH_SIZE} module paths per wiki. After every
+	 * reachable module has been fetched, submodule references are linked in a
+	 * second pass.
 	 */
 	public Map<String, APIModule> fetchModules(Config cfg) {
 		var modules = new LinkedHashMap<String, APIModule>();
-		var inProgress = new HashSet<String>();
+		var attempted = new HashSet<String>();
+		var pending = new ArrayList<String>();
+		pending.add("main");
 
-		// the resolver only returns existing modules or fetches raw ones; it
-		// never triggers resolveSubmodules, so resolution cannot recurse
-		APIModule.Resolver resolver = path -> getOrFetch(cfg, path, modules, inProgress);
-		getOrFetch(cfg, "main", modules, inProgress);
-
-		// second pass: link submodule references now that modules exist.
-		// NB: iterating modules.values() directly would silently skip modules
-		// appended by the resolver during the iteration, hence the work list.
-		var resolved = new HashSet<String>();
-		var pending = new ArrayList<>(modules.keySet());
 		while (!pending.isEmpty()) {
-			var batch = pending;
+			var batch = new ArrayList<String>();
+			for (var path : pending)
+				if (attempted.add(path))
+					batch.add(path);
 			pending = new ArrayList<>();
-			for (var path : batch)
-				if (resolved.add(path))
-					modules.get(path).resolveSubmodules(resolver);
-			for (var path : modules.keySet())
-				if (!resolved.contains(path))
-					pending.add(path);
+			for (int i = 0; i < batch.size(); i += PARAMINFO_BATCH_SIZE) {
+				var chunk = batch.subList(i,
+					Math.min(i + PARAMINFO_BATCH_SIZE, batch.size()));
+				fetchModuleBatch(cfg, chunk, modules, pending);
+			}
 		}
+
+		// second pass: link submodule references now that every reachable
+		// module exists (or has been determined to be missing/deprecated)
+		APIModule.Resolver resolver = modules::get;
+		for (var module : modules.values())
+			module.resolveSubmodules(resolver);
+
 		// referencedBy is rendered into module constructors; sort it so the
 		// output does not depend on module discovery (paraminfo JSON) order
 		for (var m : modules.values())
@@ -136,6 +141,63 @@ public class Generator {
 				.thenComparing(APIParam::getRawName));
 		injectDescriptions(cfg, modules);
 		return modules;
+	}
+
+	/**
+	 * Fetch one batch of module paths from every wiki in one paraminfo request
+	 * per wiki, create the merged modules that exist, and queue the submodule
+	 * targets they reference.
+	 */
+	private void fetchModuleBatch(Config cfg, List<String> paths,
+			Map<String, APIModule> modules, List<String> pending) {
+		var perPath = new LinkedHashMap<String, Map<Config.WikiEntry, DTOs.GenAPIModule>>();
+		for (var path : paths)
+			perPath.put(path, new LinkedHashMap<>());
+
+		String encodedModules = URLEncoder.encode(
+			String.join("|", paths), StandardCharsets.UTF_8);
+		for (var w : cfg.wikis()) {
+			String url = w.url()
+				+ "?action=paraminfo&format=json&modules="
+				+ encodedModules
+				+ "&formatversion=2&utf8=1";
+			log.debug("Fetching paraminfo for {} module(s) from {}", paths.size(), w.name());
+			var info = parseJson(url, DTOs.GenAPIResult.class).getParaminfo();
+			if (info == null || info.getModules() == null)
+				continue;
+			for (var m : info.getModules()) {
+				var path = m.getPath();
+				if (path == null || !perPath.containsKey(path))
+					continue;
+				// deprecated/internal modules are filtered per wiki: the module
+				// is simply not supported on that wiki
+				if (m.isDeprecated() || m.isInternal())
+					continue;
+				// drop deprecated parameters from this wiki's copy so the
+				// per-wiki support sets stay accurate
+				if (m.getParameters() != null)
+					m.getParameters().removeIf(DTOs.GenAPIParameter::isDeprecated);
+				perPath.get(path).put(w, m);
+			}
+		}
+
+		for (var e : perPath.entrySet()) {
+			var path = e.getKey();
+			var perWiki = e.getValue();
+			if (perWiki.isEmpty())
+				continue;
+			applySpecialCases(cfg, path, perWiki);
+			var mod = APIModule.create(cfg.classPrefix(), perWiki, fetchSiteinfo(cfg));
+			dropDegradedSubmoduleParameters(mod);
+			modules.put(path, mod);
+			for (var param : mod.getParameters()) {
+				if (param.getSubmodules() == null)
+					continue;
+				for (var target : param.getSubmodules().values())
+					if (target != null)
+						pending.add(target);
+			}
+		}
 	}
 
 	/**
@@ -254,47 +316,6 @@ public class Generator {
 		var modules = fetchModules(cfg);
 		log.info("Built {} modules across {} wikis (version {}, target {})",
 			modules.size(), cfg.wikis().size(), cfg.version(datePart), outDir);
-	}
-
-	private APIModule getOrFetch(Config cfg, String path,
-			Map<String, APIModule> modules, HashSet<String> inProgress) {
-		var existing = modules.get(path);
-		if (existing != null)
-			return existing;
-		if (!inProgress.add(path))
-			throw new IllegalStateException("Cycle in module graph at " + path);
-
-		Map<Config.WikiEntry, DTOs.GenAPIModule> perWiki = new LinkedHashMap<>();
-		for (var w : cfg.wikis()) {
-			String url = w.url()
-				+ "?action=paraminfo&format=json&modules="
-				+ URLEncoder.encode(path, StandardCharsets.UTF_8)
-				+ "&formatversion=2&utf8=1";
-			var info = parseJson(url, DTOs.GenAPIResult.class).getParaminfo();
-			if (info == null || info.getModules() == null || info.getModules().isEmpty())
-				continue;
-			var m = info.getModules().getFirst();
-			// deprecated/internal modules are filtered per wiki: the module
-			// is simply not supported on that wiki
-			if (m.isDeprecated() || m.isInternal())
-				continue;
-			// drop deprecated parameters from this wiki's copy so the
-			// per-wiki support sets stay accurate
-			if (m.getParameters() != null)
-				m.getParameters().removeIf(DTOs.GenAPIParameter::isDeprecated);
-			perWiki.put(w, m);
-		}
-		if (perWiki.isEmpty()) {
-			inProgress.remove(path);
-			return null;
-		}
-
-		applySpecialCases(cfg, path, perWiki);
-		var mod = APIModule.create(cfg.classPrefix(), perWiki, fetchSiteinfo(cfg));
-		dropDegradedSubmoduleParameters(mod);
-		modules.put(path, mod);
-		inProgress.remove(path);
-		return mod;
 	}
 
 	/**

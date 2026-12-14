@@ -13,10 +13,12 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 import online.hegner.mwapigen.apigen.fetch.DTOs;
+import online.hegner.mwapigen.apigen.fetch.Fetcher;
 import online.hegner.mwapigen.apigen.model.APIEnumValue;
 import online.hegner.mwapigen.apigen.model.APIParam;
 import online.hegner.mwapigen.apigen.model.APIModule;
 import online.hegner.mwapigen.apigen.model.WikiName;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 class GeneratorTest {
 
@@ -24,13 +26,30 @@ class GeneratorTest {
 	static class FixtureSource implements Generator.JsonSource {
 
 		int siteinfoRequests = 0;
+		int paraminfoRequests = 0;
+		int maxParaminfoBatch = 0;
 
 		@Override
 		public String getJson(String url) {
 			String wiki = url.contains("pathfinderwiki") ? "PF" : "SF";
 			if (url.contains("action=paraminfo")) {
-				String module = queryParam(url, "modules");
-				return readOrMissingModule("generator/paraminfo-" + module + "-" + wiki + ".json");
+				paraminfoRequests++;
+				var modules = queryParam(url, "modules").split("\\|");
+				maxParaminfoBatch = Math.max(maxParaminfoBatch, modules.length);
+				var array = JsonNodeFactory.instance.arrayNode();
+				for (var module : modules) {
+					var file = "generator/paraminfo-" + module + "-" + wiki + ".json";
+					if (!Files.exists(Path.of("src/test/resources/" + file)))
+						continue;
+					var node = Fetcher.JSON.readTree(read(file));
+					for (var m : node.path("paraminfo").path("modules"))
+						array.add(m);
+				}
+				var paraminfo = JsonNodeFactory.instance.objectNode();
+				paraminfo.set("modules", array);
+				var result = JsonNodeFactory.instance.objectNode();
+				result.set("paraminfo", paraminfo);
+				return result.toString();
 			}
 			if (url.contains("meta=siteinfo")) {
 				siteinfoRequests++;
@@ -43,7 +62,7 @@ class GeneratorTest {
 			throw new IllegalArgumentException("No fixture for " + url);
 		}
 
-		private static String queryParam(String url, String name) {
+		static String queryParam(String url, String name) {
 			for (var part : url.substring(url.indexOf('?') + 1).split("&")) {
 				int eq = part.indexOf('=');
 				if (eq > 0 && part.substring(0, eq).equals(name))
@@ -51,13 +70,6 @@ class GeneratorTest {
 						java.nio.charset.StandardCharsets.UTF_8);
 			}
 			throw new IllegalArgumentException("No parameter " + name + " in " + url);
-		}
-
-		/** a wiki without the module reports an empty module list */
-		private static String readOrMissingModule(String file) {
-			if (!Files.exists(Path.of("src/test/resources/" + file)))
-				return "{\"paraminfo\":{\"modules\":[]}}";
-			return read(file);
 		}
 
 		private static String read(String file) {
@@ -204,5 +216,60 @@ class GeneratorTest {
 		new Generator(src).fetchModules(cfg());
 		// one siteinfo request per wiki, although many modules are created
 		assertEquals(2, src.siteinfoRequests);
+	}
+
+	@Test
+	void paraminfoRequestsAreBatched() {
+		var src = new FixtureSource();
+		var modules = new Generator(src).fetchModules(cfg());
+		assertFalse(modules.isEmpty());
+		assertTrue(src.maxParaminfoBatch > 1,
+			"expected multiple modules per request, max batch " + src.maxParaminfoBatch);
+		assertTrue(src.maxParaminfoBatch <= Generator.PARAMINFO_BATCH_SIZE);
+		// six fixture modules across two wikis previously took twelve requests
+		assertTrue(src.paraminfoRequests < 12,
+			"expected batched paraminfo requests, got " + src.paraminfoRequests);
+	}
+
+	@Test
+	void paraminfoBatchesAreCappedAtFifty() {
+		var base = new FixtureSource();
+		var batches = new java.util.ArrayList<Integer>();
+		var values = new StringBuilder();
+		var submodules = new StringBuilder();
+		for (int i = 0; i < 60; i++) {
+			if (i > 0) {
+				values.append(',');
+				submodules.append(',');
+			}
+			values.append("\"m").append(i).append('"');
+			submodules.append("\"m").append(i).append("\":\"query+m").append(i).append('"');
+		}
+		String mainJson = "{\"paraminfo\":{\"modules\":[{\"name\":\"main\",\"path\":\"main\","
+			+ "\"prefix\":\"\",\"parameters\":[{\"name\":\"action\",\"type\":[" + values
+			+ "],\"submodules\":{" + submodules + "},\"required\":true}]}]}}";
+
+		Generator.JsonSource src = url -> {
+			if (!url.contains("action=paraminfo"))
+				return base.getJson(url);
+			var paths = FixtureSource.queryParam(url, "modules").split("\\|");
+			batches.add(paths.length);
+			if (paths.length == 1 && "main".equals(paths[0]))
+				return mainJson;
+			var modules = new StringBuilder();
+			for (var path : paths) {
+				if (!modules.isEmpty())
+					modules.append(',');
+				modules.append("{\"name\":\"").append(path).append("\",\"path\":\"")
+					.append(path).append("\",\"prefix\":\"\",\"parameters\":[]}");
+			}
+			return "{\"paraminfo\":{\"modules\":[" + modules + "]}}";
+		};
+
+		var modules = new Generator(src).fetchModules(cfg());
+		assertEquals(61, modules.size());
+		assertTrue(batches.stream().allMatch(n -> n <= Generator.PARAMINFO_BATCH_SIZE),
+			"batch exceeded the 50-module cap: " + batches);
+		assertEquals(50, batches.stream().mapToInt(Integer::intValue).max().orElse(0));
 	}
 }
