@@ -79,6 +79,8 @@ class ProjectWriterTest {
 		assertTrue(pom.contains("<maven.compiler.proc>full</maven.compiler.proc>"));
 		assertTrue(pom.contains("<maven.compiler.parameters>true</maven.compiler.parameters>"),
 			"Jackson creator parameter names must be enabled");
+		assertTrue(pom.contains("<arg>-AskipDefs=.*\\.action\\.parameters\\..*</arg>"),
+			"large generated parameter value enums must be skipped by the nullness checker");
 	}
 
 	// ---- full project write ----------------------------------------------

@@ -38,7 +38,9 @@ as a dependency:
 The generated code is JSpecify `@@NullMarked`; optional values are annotated
 `@@Nullable`. The build runs the Checker Framework's Nullness Checker by default
 and reports findings as warnings, so missing annotations do not fail compilation.
-For a faster build without the checker, disable the profile:
+Generated parameter value enums are skipped by the checker because their large
+generated constant tables make flow analysis prohibitively slow. For a faster
+build without the checker, disable the profile:
 
 ```
 mvn -P '!nullness' compile

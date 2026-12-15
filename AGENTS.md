@@ -48,7 +48,7 @@ java -jar target/api-generator-*.jar \
 - `GenNS` must use `Map.ofEntries`; `Map.of` is limited to 10 pairs.
 - `GenModule.mapReduce` guards empty multi-submodule lists before reducing.
 - `PageTitle` normalizes underscores/fragments and includes interwiki in `compareTo`; NS/Interwiki lookups are case-insensitive.
-- Generated poms enable Checker Framework nullness by default and currently compile with zero warnings. Only two necessary suppressions remain (`unchecked` response cast, bound `this::addSuppressed`); avoid adding new ones.
+- Generated poms enable Checker Framework nullness by default and currently compile with zero warnings. Only two necessary suppressions remain (`unchecked` response cast, bound `this::addSuppressed`); avoid adding new ones. Generated `action.parameters` value enums are skipped with `-AskipDefs` because large constant tables (e.g. Wikipedia) make Checker flow analysis take tens of minutes; keep the rest checked.
 - Required generated module fields are initialized by the private constructor; `create(...)` delegates to it.
 - REST generation is enabled by top-level `rest.groups` and discovers specs per site from `url + restDiscoveryPath + /specs/v0/discovery`; do not add explicit spec URL lists or a duplicate REST runtime.
 

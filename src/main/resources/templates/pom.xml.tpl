@@ -114,6 +114,15 @@
 								<arg>10000</arg>
 								<!-- report nullness findings without failing the build -->
 								<arg>-Awarns</arg>
+								<!--
+									Parameter value enums are generated data tables; some have
+									thousands of constants and fluent builder methods, and the
+									Checker's flow analysis is quadratic in class size. Skip them
+									so full nullness checking stays practical for large clients
+									like Wikipedia; the runtime, modules, responses, and REST
+									classes are still checked.
+								-->
+								<arg>-AskipDefs=.*\.action\.parameters\..*</arg>
 								<arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED</arg>
 								<arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED</arg>
 								<arg>-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED</arg>
