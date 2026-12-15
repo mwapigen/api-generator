@@ -16,7 +16,7 @@
 		<httpclient.version>5.5</httpclient.version>
 		<lombok.version>1.18.42</lombok.version>
 		<commons-lang3.version>3.19.0</commons-lang3.version>
-		<jspecify.version>1.0.0</jspecify.version>
+		<jspecify.version>1.0.1</jspecify.version>
 		<checkerframework.version>3.49.5</checkerframework.version>
 		<slf4j.version>2.1.0-alpha1</slf4j.version>
 		<generator.version>${project.version}</generator.version>
