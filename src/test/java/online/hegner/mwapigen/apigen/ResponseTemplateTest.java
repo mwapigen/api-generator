@@ -123,11 +123,12 @@ class ResponseTemplateTest {
 			}
 			""");
 
-		// Runtime classes that do not depend on generated modules. ApiExecutor,
-		// MediaWikiClient, Module and TokenModule need the generated module
-		// graph and are covered by the acceptance compile instead.
+		// Runtime classes that do not depend on generated modules. ActionExecutor,
+		// ActionClient, MediaWikiClient, Module and TokenModule need the generated
+		// module graph and are covered by the acceptance compile instead.
 		for (var template : ProjectWriter.RUNTIME_TEMPLATES) {
-			if (template.endsWith("ApiExecutor.java.tpl")
+			if (template.endsWith("ActionExecutor.java.tpl")
+				|| template.endsWith("ActionClient.java.tpl")
 				|| template.endsWith("MediaWikiClient.java.tpl")
 				|| template.endsWith("Module.java.tpl")
 				|| template.endsWith("Submodule.java.tpl")
@@ -361,7 +362,7 @@ class ResponseTemplateTest {
 
 	@Test
 	void jsonMergeCombinesBatchesWithoutDuplicatingPages() throws Exception {
-		var merge = loader.loadClass(PACKAGE + ".common." + PREFIX + "JsonMerge");
+		var merge = loader.loadClass(PACKAGE + ".action.common." + PREFIX + "JsonMerge");
 		var first = JSON.readTree(Files.readString(FIXTURES.resolve("merge-batch1.json")));
 		var second = JSON.readTree(Files.readString(FIXTURES.resolve("merge-batch2.json")));
 		var merged = (JsonNode) merge.getMethod("merge", JsonNode.class, JsonNode.class)
@@ -376,17 +377,17 @@ class ResponseTemplateTest {
 	void generatedModuleCarriesTypedResponseAndDocumentationLinks() throws Exception {
 		var cfg = new Config("testwiki", "testwiki-api", "online.hegner.mwapigen",
 			PACKAGE, PREFIX, "testwiki-api",
-			List.of(new Config.WikiEntry("PF", "https://pathfinderwiki.com/w/api.php"),
-				new Config.WikiEntry("SF", "https://starfinderwiki.com/w/api.php")));
+			List.of(new Config.WikiEntry("PF", "https://pathfinderwiki.com"),
+				new Config.WikiEntry("SF", "https://starfinderwiki.com")));
 		var modules = new Generator(new GeneratorTest.FixtureSource()).fetchModules(cfg);
 
 		var query = modules.get("query");
 		assertEquals(PREFIX + "QueryResponse", query.getResponseClass());
 		var querySource = ProjectWriter.formatJava(
-			GenModule.template(query, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+			GenModule.template(cfg, query, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
 		assertTrue(querySource.contains(PREFIX + "ResponseAction<" + PREFIX + "QueryResponse>"),
 			querySource);
-		assertTrue(querySource.contains("import " + PACKAGE + ".parameters." + PREFIX
+		assertTrue(querySource.contains("import " + PACKAGE + ".action.parameters." + PREFIX
 			+ "MainAction." + PREFIX + "ResponseAction;"), querySource);
 		assertTrue(querySource.contains("API documentation"), "help URL in generator docs");
 		assertTrue(querySource.contains("includes/Api/ApiQuery.php"), "PHP source link");
@@ -395,21 +396,22 @@ class ResponseTemplateTest {
 			.filter(p -> p.getRawName().equals("action"))
 			.findFirst().orElseThrow();
 		var actionSource = ProjectWriter.formatJava(
-			GenParam.template(action, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+			GenParam.template(cfg, action, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
 		assertTrue(actionSource.contains(PREFIX + "ResponseAction<T extends " + PREFIX + "ApiResponse>"),
 			actionSource);
 	}
 
 	@Test
 	void httpClientIsPerInstanceInjectableAndCloseable() throws Exception {
-		var executor = readResource("/runtime/ApiExecutor.java.tpl");
-		assertTrue(executor.contains("implements Closeable"));
-		assertTrue(executor.contains("private final CloseableHttpClient client;"));
-		assertFalse(executor.contains("static CloseableHttpClient client"),
+		var transport = readResource("/runtime/common/HttpTransport.java.tpl");
+		assertTrue(transport.contains("implements Closeable"));
+		assertTrue(transport.contains("private final CloseableHttpClient client;"));
+		assertFalse(transport.contains("static CloseableHttpClient client"),
 			"the HTTP client must not be static");
-		assertTrue(executor.contains("CloseableHttpClient client, boolean closeClient)"));
-		assertTrue(executor.contains("if(closeClient)"), "close only owned clients");
-		assertTrue(executor.contains("defaultClient()"));
+		assertTrue(transport.contains("CloseableHttpClient client, boolean closeClient"));
+		assertTrue(transport.contains("if(closeClient)"), "close only owned clients");
+		assertTrue(transport.contains("defaultClient()"));
+		var executor = readResource("/runtime/action/ActionExecutor.java.tpl");
 
 		var client = readResource("/runtime/MediaWikiClient.java.tpl");
 		assertTrue(client.contains("implements Closeable"));
@@ -644,7 +646,7 @@ class ResponseTemplateTest {
 
 	@Test
 	void pageIdZeroIsTreatedAsAbsent() throws Exception {
-		var pageClass = loader.loadClass(PACKAGE + ".responses." + PREFIX + "Page");
+		var pageClass = loader.loadClass(PACKAGE + ".action.responses." + PREFIX + "Page");
 		var page = JSON.readValue("{\"pageid\":0,\"ns\":2,\"title\":\"User:Foo\"}", pageClass);
 		assertEquals(Boolean.FALSE, call(call(page, "getPage"), "hasId"));
 	}
@@ -652,7 +654,7 @@ class ResponseTemplateTest {
 	// ---- harness ---------------------------------------------------------
 
 	private static Object read(String fixture, String simpleName) throws Exception {
-		var type = loader.loadClass(PACKAGE + ".responses." + simpleName);
+		var type = loader.loadClass(PACKAGE + ".action.responses." + simpleName);
 		var node = JSON.readTree(Files.readString(FIXTURES.resolve(fixture)));
 		return JSON.treeToValue(node, type);
 	}
@@ -701,8 +703,8 @@ class ResponseTemplateTest {
 	private static Config config() {
 		return new Config("testwiki", "testwiki-api", "online.hegner.mwapigen",
 			PACKAGE, PREFIX, "testwiki-api",
-			List.of(new Config.WikiEntry("PF", "https://pathfinderwiki.com/w/api.php"),
-				new Config.WikiEntry("SF", "https://starfinderwiki.com/w/api.php")));
+			List.of(new Config.WikiEntry("PF", "https://pathfinderwiki.com"),
+				new Config.WikiEntry("SF", "https://starfinderwiki.com")));
 	}
 
 	private static APIInfo info(Config cfg) {

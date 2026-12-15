@@ -47,9 +47,10 @@ public class Main implements Runnable {
 			System.out.println("Using API response cache: " + cacheDir.toAbsolutePath());
 		var info = gen.fetchSiteinfo(cfg);
 		var modules = gen.fetchModules(cfg);
+		var rest = gen.fetchRest(cfg);
 		var writer = new ProjectWriter();
 		try {
-			writer.write(cfg, target, datePart, info, modules);
+			writer.write(cfg, target, datePart, info, modules, rest);
 		} catch (IOException e) {
 			throw new RuntimeException("Failed to write generated project", e);
 		}

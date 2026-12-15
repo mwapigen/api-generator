@@ -1,0 +1,225 @@
+{
+  "openapi": "3.0.0",
+  "info": {"title": "MediaWiki REST API", "version": "0.1.0"},
+  "servers": [{"url": "https://example.test/w/rest.php"}],
+  "paths": {
+    "/v1/page/{title}": {
+      "get": {
+        "operationId": "getV1PageByTitle",
+        "summary": "Get page source",
+        "parameters": [
+          {"name": "title", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "redirect", "in": "query", "required": false, "schema": {"type": "boolean"}},
+          {"name": "Accept-Language", "in": "header", "required": false, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}},
+          "404": {"description": "Not found", "content": {"application/json": {"schema": {"type": "object", "properties": {"errorKey": {"type": "string"}, "message": {"type": "string"}}}}}}
+        }
+      },
+      "put": {
+        "operationId": "putV1PageByTitle",
+        "summary": "Update page",
+        "parameters": [
+          {"name": "title", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "Content-Type", "in": "header", "required": true, "schema": {"type": "string"}}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source", "comment"],
+                "properties": {
+                  "source": {"type": "string"},
+                  "comment": {"type": "string"},
+                  "content_model": {"type": "string"},
+                  "token": {"type": "string"},
+                  "latest": {"type": "object", "properties": {"id": {"type": "integer"}}}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        }
+      }
+    },
+    "/v1/page": {
+      "post": {
+        "operationId": "postV1Page",
+        "summary": "Create page",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["source", "title", "comment"],
+                "properties": {
+                  "source": {"type": "string"},
+                  "title": {"type": "string"},
+                  "comment": {"type": "string"},
+                  "content_model": {"type": "string"},
+                  "token": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {"description": "Created", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Page"}}}}
+        }
+      }
+    },
+    "/v1/page/{title}/html": {
+      "get": {
+        "operationId": "getV1PageByTitleHtml",
+        "parameters": [
+          {"name": "title", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "flavor", "in": "query", "required": false, "schema": {"type": "string", "enum": ["view", "edit"]}}
+        ],
+        "responses": {
+          "200": {"description": "OK", "content": {"text/html": {"schema": {"type": "string"}}}}
+        }
+      }
+    },
+    "/v1/page/{title}/lint": {
+      "get": {
+        "operationId": "getV1PageByTitleLint",
+        "parameters": [
+          {"name": "title", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"ruleId": {"type": "string"}, "message": {"type": "string"}}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/search/page": {
+      "get": {
+        "operationId": "getV1SearchPage",
+        "parameters": [
+          {"name": "q", "in": "query", "required": true, "schema": {"type": "string"}},
+          {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["pages"],
+                  "properties": {
+                    "pages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type": "integer"},
+                          "title": {"type": "string"},
+                          "excerpt": {"type": "string", "nullable": true}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/transform/wikitext/to/html": {
+      "post": {
+        "operationId": "postV1TransformWikitextToHtml",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {"type": "object", "properties": {"wikitext": {"type": "string"}}},
+                  {"type": "object", "properties": {"wikitext": {"type": "object", "properties": {"body": {"type": "string"}}}}}
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {"description": "OK", "content": {"text/html": {"schema": {"type": "string"}}}}
+        }
+      }
+    },
+    "/oauth2/access_token": {
+      "post": {
+        "operationId": "postOauth2AccessToken",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": ["grant_type", "client_id"],
+                "properties": {
+                  "grant_type": {"type": "string"},
+                  "client_id": {"type": "string"},
+                  "scope": {"type": "string"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {"access_token": {"type": "string"}, "expires_in": {"type": "integer"}}
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Page": {
+        "type": "object",
+        "required": ["id", "title"],
+        "properties": {
+          "id": {"type": "integer"},
+          "title": {"type": "string"},
+          "latest": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "integer"},
+              "timestamp": {"type": "string", "format": "date-time", "nullable": true}
+            }
+          },
+          "license": {"type": "object", "properties": {"url": {"type": "string"}, "title": {"type": "string"}}},
+          "source": {"type": "string"}
+        }
+      }
+    }
+  }
+}

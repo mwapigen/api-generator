@@ -31,16 +31,18 @@ java -jar target/api-generator-*.jar \
 ## Architecture
 
 - Entry point: `Main` (picocli) → `Config` → `Generator` → `ProjectWriter`.
-- `Generator` fetches siteinfo/paraminfo (paraminfo batched up to 50 modules per request), walks the module graph, injects documentation from `meta=allmessages`, and applies special cases.
-- `model/`: `APIInfo` merges NS/Interwiki/UserGroup; `APIModule` merges modules and extracts page/continue/limit parameters; `APIParam` merges parameters and derives Java names.
+- `Generator` fetches siteinfo/paraminfo (paraminfo batched up to 50 modules per request), walks the module graph, injects documentation from `meta=allmessages`, applies special cases, and builds the REST OpenAPI model when `configs/*.yaml` has a `rest:` section (`groups`); each wiki has a base `url` plus optional `actionPath` (default `/w/api.php`) and `restDiscoveryPath` (default `/w/rest.php`, discovery at `<path>/specs/v0/discovery`).
+- `model/`: `APIInfo` merges NS/Interwiki/UserGroup; `APIModule` merges modules and extracts page/continue/limit parameters; `APIParam` merges parameters and derives Java names. `rest/`: discovery/OpenAPI ingestion and REST model builder.
 - `src/main/resources/runtime/**`: static runtime classes copied with `{{PACKAGE}}`/`{{PREFIX}}` substitution only; not formatter-processed.
 - `src/main/rocker/**/*.rocker.raw`: generated modules/enums/README; rendered then formatted with google-java-format AOSP.
-- `ProjectWriter.RUNTIME_TEMPLATES` is a hardcoded manifest. Adding/removing a runtime template requires updating it and `ProjectWriterTest` (currently expects 44 generated Java files in the test project).
+- `ProjectWriter.RUNTIME_TEMPLATES` is a hardcoded manifest. Adding/removing a runtime template requires updating it and `ProjectWriterTest` (currently expects 58 generated Java files in the test project).
 
 ## Generated-code invariants
 
 - Per-parameter/value site support is enforced: `GenParam` emits `supportedSites`, `GenModule.buildRequest` calls `ctx.checkSupported`, and `UnsupportedParameterException` is non-retryable.
-- `PageCache` is per executor, bounded/expiring, and configurable through `ApiExecutor`/`MediaWikiClient` constructors. `Site` has no caches; do not reintroduce global page caches.
+- One shared `common.HttpTransport` owns HTTP/client/retry/JSON/auth for both Action and REST. Do not add another HTTP client stack or have REST create its own client.
+- Package layout: shared classes live in root/`common`; Action-only classes live under `action` (`action.modules`, `action.parameters`, `action.responses`, `action.common`); REST-only classes live under `rest` (`rest.endpoints.<module>`, `rest.models.<module>`, `rest.models.common`), preserving the relative structure. `RestModelBuilder` merges structurally identical REST models into `rest.models.common` and rewrites references/imports.
+- `PageCache` is per executor, bounded/expiring, and configurable through `ActionExecutor`/`MediaWikiClient` constructors. `Site` has no caches; do not reintroduce global page caches.
 - Retry is pluggable through `RetryStrategy` (`Retry.DEFAULT`, `Retry.of`). Do not hardcode `Retry.times` in the executor.
 - Binary parameters (`UPLOAD` type) use `RequestContext.addFileParameter` multipart uploads. Never serialize `byte[]` with `toString()`.
 - `GenNS` must use `Map.ofEntries`; `Map.of` is limited to 10 pairs.
@@ -48,6 +50,7 @@ java -jar target/api-generator-*.jar \
 - `PageTitle` normalizes underscores/fragments and includes interwiki in `compareTo`; NS/Interwiki lookups are case-insensitive.
 - Generated poms enable Checker Framework nullness by default and currently compile with zero warnings. Only two necessary suppressions remain (`unchecked` response cast, bound `this::addSuppressed`); avoid adding new ones.
 - Required generated module fields are initialized by the private constructor; `create(...)` delegates to it.
+- REST generation is enabled by top-level `rest.groups` and discovers specs per site from `url + restDiscoveryPath + /specs/v0/discovery`; do not add explicit spec URL lists or a duplicate REST runtime.
 
 ## Template-editing quirks
 
@@ -57,8 +60,9 @@ java -jar target/api-generator-*.jar \
 
 ## Tests and CI
 
-- `ResponseTemplateTest` compiles runtime/response templates in a temp tree and deserializes fixtures from `src/test/resources/responses`. It excludes `ApiExecutor`, `MediaWikiClient`, `Module`, `Submodule`, and `TokenModule`; those are covered by generated-client compilation.
+- `ResponseTemplateTest` compiles runtime/response templates in a temp tree and deserializes fixtures from `src/test/resources/responses`. It excludes `ActionExecutor`, `ActionClient`, `MediaWikiClient`, `Module`, `Submodule`, and `TokenModule`; those are covered by generated-client compilation.
+- `RestModelBuilderTest` covers discovery/group filtering and OpenAPI model mapping; `RestTemplateTest` compiles generated REST endpoint/model code and runs it against a local mock HTTP server.
 - `ProjectWriterTest` asserts generated layout, file count, support checks, upload handling, and README details.
 - `DeterminismTest` and network cases in `EnforcementTest` require `GEN_INTEGRATION=1`; they are skipped by default.
-- CI `build` runs `mvn verify` on push/PR; `generated-clients` runs on PRs. The `Clients` workflow builds both configs on pushes to `main` and only pushes to the client repos on a published GitHub release. Do not assume `mvn verify` validates generated clients.
+- CI `build` runs `mvn verify` on push/PR; `generated-clients` runs on PRs. The `Clients` workflow builds only `ttrpghistory` on pushes to `main`, builds both configs on manual dispatch, and only pushes to the client repos on a published GitHub release. Do not assume `mvn verify` validates generated clients.
 - `docs/superpowers/` contains design/plan background, not authoritative commands.

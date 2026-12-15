@@ -2,8 +2,6 @@ package {{PACKAGE}}.common;
 
 import java.util.List;
 
-import {{PACKAGE}}.responses.{{PREFIX}}ApiMessage;
-import {{PACKAGE}}.responses.{{PREFIX}}ApiResponse;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.StandardException;
@@ -33,13 +31,6 @@ public class {{PREFIX}}Exceptions {
 	public static class {{PREFIX}}MissingPageException extends {{PREFIX}}ApiException {
 	}
 
-	public static class {{PREFIX}}MultipleExceptions extends {{PREFIX}}ApiException {
-		@SuppressWarnings("methodref.receiver.bound")
-		public {{PREFIX}}MultipleExceptions(List<{{PREFIX}}ApiException> list) {
-			super(list.size()+" errors occurred");
-			list.forEach(this::addSuppressed);
-		}
-	}
 
 	@StandardException
 	public static class {{PREFIX}}ApiRuntimeException extends RuntimeException {}

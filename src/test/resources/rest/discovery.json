@@ -1,0 +1,24 @@
+{
+  "mw-discovery": "1.1",
+  "servers": [{"url": "https://example.test/w/rest.php"}],
+  "modules": {
+    "": {
+      "moduleId": "",
+      "info": {"title": "MediaWiki REST API", "groups": ["default"], "version": "0.1.0"},
+      "base": "https://example.test/w/rest.php/",
+      "spec": "https://example.test/specs/core"
+    },
+    "extension/v0": {
+      "moduleId": "extension/v0",
+      "info": {"title": "Extension API", "groups": ["preferred"], "version": "1.0.0"},
+      "base": "https://example.test/w/rest.php/extension/v0",
+      "spec": "https://example.test/specs/extension"
+    },
+    "beta/v0": {
+      "moduleId": "beta/v0",
+      "info": {"title": "Beta API", "groups": ["beta"], "version": "0.1.0-beta"},
+      "base": "https://example.test/w/rest.php/beta/v0",
+      "spec": "https://example.test/specs/beta"
+    }
+  }
+}

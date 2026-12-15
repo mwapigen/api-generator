@@ -1,17 +1,18 @@
+@import online.hegner.mwapigen.apigen.Config
 @import online.hegner.mwapigen.apigen.model.APIParam
 @import com.google.common.base.CaseFormat
 
-@args(APIParam p, String pkg)
+@args(Config cfg, APIParam p, String pkg)
 
-package @(pkg).parameters;
+package @(pkg).action.parameters;
 
 
 import com.fasterxml.jackson.annotation.JsonValue;
 import @(pkg).@(p.getModule().getClassPrefix())Site;
-import @(pkg).common.@(p.getModule().getClassPrefix())Module;
-import @(pkg).common.@(p.getModule().getClassPrefix())Submodule;
+import @(pkg).action.common.@(p.getModule().getClassPrefix())Module;
+import @(pkg).action.common.@(p.getModule().getClassPrefix())Submodule;
 @if(p.isSubmodule() && "main".equals(p.getModule().getPath()) && "action".equals(p.getRawName())) {
-import @(pkg).responses.@(p.getModule().getClassPrefix())ApiResponse;
+import @(pkg).common.@(p.getModule().getClassPrefix())ApiResponse;
 }
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -19,7 +20,7 @@ import java.util.List;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 @for((it,v):p.getEnumValues()) {@if(p.isSubmodule()) {
-import @(pkg).modules.@v.getReferencedModule().getJavaName();}}
+import @(pkg).action.modules.@v.getReferencedModule().getJavaName();}}
 
 @if(p.getDescription()!=null) {/**@p.getDescription()*/}
 @@Getter
@@ -34,14 +35,14 @@ public enum @p.getJavaType() {
 			@if(p.isSubmodule()) {
 				, @(v.getReferencedModule().getJavaName()).class
 			}
-			, java.util.Set.of(@for((i,w):v.getSupportedWikis()) {@if(!i.first()){, }@(p.getModule().getClassPrefix())Site.@w.name()})
+			, @if(v.getSupportedWikis().size() == cfg.wikis().size()) {@(p.getModule().getClassPrefix())Site.SET_ALL}else{java.util.EnumSet.of(@for((i,w):v.getSupportedWikis()) {@if(!i.first()){, }@(p.getModule().getClassPrefix())Site.@w.name()})}
 		)@if(!it.last()){,}else{;}}
 
 	private final String jsonValue;
 	@if(p.isSubmodule()) {
 		private final Class<? extends @p.getJavaModuleType()> type;
 	}
-	private final java.util.Set<@(p.getModule().getClassPrefix())Site> supportedSites;
+	private final java.util.EnumSet<@(p.getModule().getClassPrefix())Site> supportedSites;
 	@if(p.isSubmodule()) {
 		public static interface @p.getJavaModuleType() extends @(p.getModule().getClassPrefix())Module {}
 

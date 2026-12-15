@@ -28,6 +28,8 @@ import online.hegner.mwapigen.apigen.model.APIInfo;
 import online.hegner.mwapigen.apigen.model.APIModule;
 import online.hegner.mwapigen.apigen.model.APIParam;
 import online.hegner.mwapigen.apigen.model.WikiName;
+import online.hegner.mwapigen.apigen.rest.RestApiModel;
+import online.hegner.mwapigen.apigen.rest.RestModelBuilder;
 
 import tools.jackson.databind.node.JsonNodeFactory;
 
@@ -89,7 +91,7 @@ public class Generator {
 	private APIInfo doFetchSiteinfo(Config cfg) {
 		List<DTOs.GenAPIResult> results = new ArrayList<>();
 		for (var w : cfg.wikis()) {
-			String url = w.url()
+			String url = w.actionURL()
 				+ "?action=query&meta=siteinfo&siprop=namespaces%7Cinterwikimap%7Cusergroups"
 				+ "&format=json&formatversion=2&utf8=1";
 			log.info("Fetching siteinfo from {}", w.name());
@@ -157,7 +159,7 @@ public class Generator {
 		String encodedModules = URLEncoder.encode(
 			String.join("|", paths), StandardCharsets.UTF_8);
 		for (var w : cfg.wikis()) {
-			String url = w.url()
+			String url = w.actionURL()
 				+ "?action=paraminfo&format=json&modules="
 				+ encodedModules
 				+ "&formatversion=2&utf8=1";
@@ -239,7 +241,7 @@ public class Generator {
 			var keys = new ArrayList<>(e.getValue());
 			for (int i = 0; i < keys.size(); i += 50) {
 				var batch = keys.subList(i, Math.min(i + 50, keys.size()));
-				String url = e.getKey().url()
+				String url = e.getKey().actionURL()
 					+ "?action=query&meta=allmessages&format=json&formatversion=2&utf8=1&ammessages="
 					+ URLEncoder.encode(String.join("|", batch), StandardCharsets.UTF_8);
 				var msgs = parseJson(url, DTOs.GenAPIResult.class)
@@ -352,7 +354,7 @@ public class Generator {
 	}
 
 	private List<String> fetchPagePropNames(Config.WikiEntry wiki) {
-		String url = wiki.url()
+		String url = wiki.actionURL()
 			+ "?action=query&list=pagepropnames&ppnlimit=max"
 			+ "&format=json&formatversion=2&utf8=1";
 		var names = new ArrayList<String>();
@@ -411,6 +413,11 @@ public class Generator {
 			.findFirst().orElse(null);
 	}
 
+	/** Build the REST API model from the configured discovery document, if any. */
+	public RestApiModel fetchRest(Config cfg) {
+		return new RestModelBuilder(cfg, src).build();
+	}
+
 	/** production source delegating to {@link Fetcher} */
 	public static Generator production() {
 		return new Generator(Fetcher::getJson);
@@ -432,7 +439,7 @@ public class Generator {
 				String hash = HexFormat.of().formatHex(
 					MessageDigest.getInstance("SHA-256").digest(url.getBytes(StandardCharsets.UTF_8)));
 				Path file = cacheDir.resolve(hash + ".json");
-				if (Files.exists(file)) {
+				if (Files.exists(file) && Files.size(file) > 0) {
 					log.debug("Cache hit {}", url);
 					return Files.readString(file, StandardCharsets.UTF_8);
 				}

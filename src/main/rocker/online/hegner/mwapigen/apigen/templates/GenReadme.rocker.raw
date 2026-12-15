@@ -10,8 +10,8 @@ a site that does not support it.
 
 ## Site coverage
 
-| Site | API URL |
-|------|---------|
+| Site | Base URL |
+|------|----------|
 @for(w:cfg.wikis()) {| @(w.name()) | @(w.url()) |
 }
 ## Installation
@@ -154,10 +154,37 @@ response also keeps unmodeled JSON: use `get("field")` for a
 for a typed value, or `view(MyDto.class)` for a typed view of a whole object.
 
 Errors are typed: the API error code is mapped to exceptions like
-`@(cfg.classPrefix())MissingPageException` (a page/title that does not exist), and multiple errors
-surface as `@(cfg.classPrefix())MultipleExceptions`. All of them extend
-`@(cfg.classPrefix())ApiException`/`@(cfg.classPrefix())ApiRuntimeException` from the `common` package.
+`@(cfg.classPrefix())MissingPageException` (a page/title that does not exist), and multiple Action API
+errors surface as `@(cfg.classPrefix())ActionExceptions.@(cfg.classPrefix())MultipleExceptions`.
+Shared error types extend `@(cfg.classPrefix())ApiException`/`@(cfg.classPrefix())ApiRuntimeException`
+from the `common` package; REST errors use `rest.@(cfg.classPrefix())RestException`.
+@if(cfg.rest()!=null && cfg.rest().enabled()) {
 
+## REST API
+
+The client also generates typed REST API operations from each site's OpenAPI discovery document
+(`url + restDiscoveryPath + /specs/v0/discovery`) filtered by `rest.groups`. Generated operation classes
+live in `rest.endpoints.<module>` and models in `rest.models.<module>`:
+
+```java
+// GET /v1/page/{title}
+var page = api.rest().execute(
+	@(cfg.classPrefix())GetPageByTitle.create("Earth"));
+
+// PUT /v1/page/{title}
+api.rest().execute(
+	@(cfg.classPrefix())PutPageByTitle.create("Earth")
+		.body(request));
+
+// GET /v1/page/{title}/html (returns String)
+String html = api.rest().execute(
+	@(cfg.classPrefix())GetPageByTitleHtml.create("Earth"));
+```
+
+REST operations use the same shared HTTP transport, OAuth bearer token, retry strategy and typed
+JSpecify models as the Action API.
+
+}
 ## Site restrictions
 
 Modules differ between the sites listed above. Every generated module implements
@@ -169,14 +196,20 @@ does not have it throws
 
 The client is sorted into a few packages:
 
-- the root package — the entry points: `@(cfg.classPrefix())MediaWikiClient` (high-level facade),
-  `@(cfg.classPrefix())ApiExecutor` (raw request execution) and `@(cfg.classPrefix())Site` (one constant per
-  configured site, carrying its API URL).
-- `modules` — one class per API module, named after its API path.
-- `parameters` — the generated parameter enums.
+- the root package — the shared entry points: `@(cfg.classPrefix())MediaWikiClient` (facade exposing
+  `action()` and `rest()`), and `@(cfg.classPrefix())Site` (one constant per configured site, carrying
+  its Action API URL and derived REST base URL).
+- `common` — shared runtime classes used by both APIs (HTTP transport, retries, page cache, titles,
+  JSON base and shared exceptions).
+- `action` — Action API implementation: `@(cfg.classPrefix())ActionClient`,
+  `@(cfg.classPrefix())ActionExecutor`, `action/common`, `action/modules`, `action/parameters` and
+  `action/responses`.
+- `rest` — REST API implementation: `@(cfg.classPrefix())RestClient`, `@(cfg.classPrefix())RestExecutor`,
+  shared REST request/response types, plus generated `rest/endpoints/<module>` and
+  `rest/models/<module>`.
 - All generated packages are JSpecify `@@NullMarked`; genuinely optional
   parameters/returns are annotated `@@Nullable`.
-- `common` — the shared value types:
+- `common` shared value types include:
   - `@(cfg.classPrefix())PageTitle` — a parsed title value (interwiki prefix, namespace, name).
   - `@(cfg.classPrefix())PageRef` — an optional title and/or page id plus a site-bound resolver/client; create one with
     `api.page("Title")`, `api.page(123)` or `api.page(123, "Title")`. Identity is the site plus page id; a
@@ -188,8 +221,9 @@ The client is sorted into a few packages:
     aliases where they differ).
   - `@(cfg.classPrefix())Interwiki` — the merged interwiki map.
   - `@(cfg.classPrefix())UserGroup` — the merged user groups.
-- `responses` — the response models. `@(cfg.classPrefix())QueryResponse` contains `@(cfg.classPrefix())Page`,
-  `@(cfg.classPrefix())Revision`, `@(cfg.classPrefix())ImageInfo`, `@(cfg.classPrefix())Category`,
-  `@(cfg.classPrefix())RecentChange` and `@(cfg.classPrefix())LogEvent`; action responses include
-  `@(cfg.classPrefix())EditResponse`, `@(cfg.classPrefix())ParseResponse`, `@(cfg.classPrefix())DeleteResponse`,
-  `@(cfg.classPrefix())UploadResponse` and `@(cfg.classPrefix())UserrightsResponse`.
+- `action.responses` — Action API response models. `@(cfg.classPrefix())QueryResponse` contains
+  `@(cfg.classPrefix())Page`, `@(cfg.classPrefix())Revision`, `@(cfg.classPrefix())ImageInfo`,
+  `@(cfg.classPrefix())Category`, `@(cfg.classPrefix())RecentChange` and `@(cfg.classPrefix())LogEvent`;
+  action responses include `@(cfg.classPrefix())EditResponse`, `@(cfg.classPrefix())ParseResponse`,
+  `@(cfg.classPrefix())DeleteResponse`, `@(cfg.classPrefix())UploadResponse` and
+  `@(cfg.classPrefix())UserrightsResponse`.

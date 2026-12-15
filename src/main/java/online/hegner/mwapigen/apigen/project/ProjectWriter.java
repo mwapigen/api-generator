@@ -21,9 +21,15 @@ import com.google.googlejavaformat.java.JavaFormatterOptions;
 import online.hegner.mwapigen.apigen.Config;
 import online.hegner.mwapigen.apigen.model.APIModule;
 import online.hegner.mwapigen.apigen.model.APIInfo;
+import online.hegner.mwapigen.apigen.rest.RestApiModel;
+import online.hegner.mwapigen.apigen.rest.RestModelClass;
+import online.hegner.mwapigen.apigen.rest.RestModule;
+import online.hegner.mwapigen.apigen.rest.RestOperation;
 import online.hegner.mwapigen.apigen.templates.GenInterwiki;
 import online.hegner.mwapigen.apigen.templates.GenModule;
 import online.hegner.mwapigen.apigen.templates.GenNS;
+import online.hegner.mwapigen.apigen.templates.GenRestModel;
+import online.hegner.mwapigen.apigen.templates.GenRestOperation;
 import online.hegner.mwapigen.apigen.templates.GenParam;
 import online.hegner.mwapigen.apigen.templates.GenReadme;
 import online.hegner.mwapigen.apigen.templates.GenSite;
@@ -61,39 +67,50 @@ public class ProjectWriter {
 	 * runtime templates themselves change.
 	 */
 	public static final List<String> RUNTIME_TEMPLATES = List.of(
-		"runtime/ApiExecutor.java.tpl",
 		"runtime/MediaWikiClient.java.tpl",
-		"runtime/common/Exceptions.java.tpl",
-		"runtime/common/Module.java.tpl",
-		"runtime/common/Submodule.java.tpl",
-		"runtime/common/TokenModule.java.tpl",
+		"runtime/action/ActionClient.java.tpl",
+		"runtime/action/ActionExecutor.java.tpl",
+		"runtime/action/common/ActionExceptions.java.tpl",
+		"runtime/action/common/JsonMerge.java.tpl",
+		"runtime/action/common/Module.java.tpl",
+		"runtime/action/common/Submodule.java.tpl",
+		"runtime/action/common/TokenModule.java.tpl",
+		"runtime/action/responses/Category.java.tpl",
+		"runtime/action/responses/ContinuableResponse.java.tpl",
+		"runtime/action/responses/DeleteResponse.java.tpl",
+		"runtime/action/responses/EditResponse.java.tpl",
+		"runtime/action/responses/ImageInfo.java.tpl",
+		"runtime/action/responses/LogEvent.java.tpl",
+		"runtime/action/responses/Page.java.tpl",
+		"runtime/action/responses/ParseResponse.java.tpl",
+		"runtime/action/responses/Protection.java.tpl",
+		"runtime/action/responses/QueryResponse.java.tpl",
+		"runtime/action/responses/RecentChange.java.tpl",
+		"runtime/action/responses/Revision.java.tpl",
+		"runtime/action/responses/UploadResponse.java.tpl",
+		"runtime/action/responses/User.java.tpl",
+		"runtime/action/responses/UserrightsResponse.java.tpl",
+		"runtime/action/responses/WrappedResponse.java.tpl",
 		"runtime/common/AnyJson.java.tpl",
+		"runtime/common/ApiMessage.java.tpl",
+		"runtime/common/ApiResponse.java.tpl",
 		"runtime/common/ContainsPageRef.java.tpl",
-		"runtime/common/JsonMerge.java.tpl",
+		"runtime/common/Exceptions.java.tpl",
+		"runtime/common/HttpTransport.java.tpl",
 		"runtime/common/PageCache.java.tpl",
 		"runtime/common/PageIdResolver.java.tpl",
 		"runtime/common/PageRef.java.tpl",
 		"runtime/common/PageTitle.java.tpl",
 		"runtime/common/Retry.java.tpl",
 		"runtime/common/RetryStrategy.java.tpl",
-		"runtime/responses/ApiMessage.java.tpl",
-		"runtime/responses/ApiResponse.java.tpl",
-		"runtime/responses/ContinuableResponse.java.tpl",
-		"runtime/responses/WrappedResponse.java.tpl",
-		"runtime/responses/Category.java.tpl",
-		"runtime/responses/DeleteResponse.java.tpl",
-		"runtime/responses/EditResponse.java.tpl",
-		"runtime/responses/ImageInfo.java.tpl",
-		"runtime/responses/LogEvent.java.tpl",
-		"runtime/responses/Page.java.tpl",
-		"runtime/responses/ParseResponse.java.tpl",
-		"runtime/responses/Protection.java.tpl",
-		"runtime/responses/QueryResponse.java.tpl",
-		"runtime/responses/RecentChange.java.tpl",
-		"runtime/responses/Revision.java.tpl",
-		"runtime/responses/UploadResponse.java.tpl",
-		"runtime/responses/User.java.tpl",
-		"runtime/responses/UserrightsResponse.java.tpl"
+		"runtime/rest/RestAction.java.tpl",
+		"runtime/rest/RestClient.java.tpl",
+		"runtime/rest/RestException.java.tpl",
+		"runtime/rest/RestExecutor.java.tpl",
+		"runtime/rest/RestRequestContext.java.tpl",
+		"runtime/rest/RestResponseContext.java.tpl",
+		"runtime/rest/RestUnsupportedOperationException.java.tpl",
+		"runtime/rest/RestUri.java.tpl"
 	);
 
 	/** replaces the runtime template tokens {{PACKAGE}} and {{PREFIX}} */
@@ -130,10 +147,24 @@ public class ProjectWriter {
 
 	public void write(Config cfg, Path outDir, String datePart,
 			APIInfo info, Map<String, APIModule> modules) throws IOException {
+		write(cfg, outDir, datePart, info, modules, RestApiModel.empty());
+	}
+
+	public void write(Config cfg, Path outDir, String datePart,
+			APIInfo info, Map<String, APIModule> modules, RestApiModel rest) throws IOException {
 		var pkg = cfg.pkg();
 		var version = cfg.version(datePart);
-		FileUtils.deleteQuietly(outDir.toFile());
 		Files.createDirectories(outDir);
+		// Keep Eclipse's project metadata across regenerations; delete
+		// everything else so removed generated files do not linger.
+		try (var children = Files.list(outDir)) {
+			for (var child : children.toList()) {
+				var name = child.getFileName().toString();
+				if (".settings".equals(name) || ".classpath".equals(name))
+					continue;
+				FileUtils.deleteQuietly(child.toFile());
+			}
+		}
 
 		// pom: {{...}} tokens are substituted at generation time, ${...}
 		// version properties were resolved by Maven filtering at generator
@@ -143,6 +174,9 @@ public class ProjectWriter {
 				.replace("{{GROUP_ID}}", cfg.groupId())
 				.replace("{{ARTIFACT_ID}}", cfg.artifactId())
 				.replace("{{VERSION}}", version));
+
+		Files.writeString(outDir.resolve("LICENSE"),
+			readResource("/templates/LICENSE"));
 
 		// Let Lombok copy JSpecify nullness annotations from fields to the
 		// getters/setters/constructor parameters it generates.
@@ -177,18 +211,26 @@ public class ProjectWriter {
 		// (modules in <pkg>.modules, parameter enums in <pkg>.parameters,
 		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>) and prefix
 		// every class name with the classPrefix.
-		var paramsDir = pkgDir.resolve("parameters/");
-		Files.createDirectories(paramsDir);
 		var commonDir = pkgDir.resolve("common/");
 		Files.createDirectories(commonDir);
-		var modulesDir = pkgDir.resolve("modules/");
-		Files.createDirectories(modulesDir);
+		var actionDir = pkgDir.resolve("action/");
+		var actionCommonDir = actionDir.resolve("common/");
+		var actionParamsDir = actionDir.resolve("parameters/");
+		var actionModulesDir = actionDir.resolve("modules/");
+		var actionResponsesDir = actionDir.resolve("responses/");
+		Files.createDirectories(actionDir);
+		Files.createDirectories(actionCommonDir);
+		Files.createDirectories(actionParamsDir);
+		Files.createDirectories(actionModulesDir);
+		Files.createDirectories(actionResponsesDir);
 
 		// JSpecify: every generated package is @NullMarked, so unannotated
 		// parameters/returns are non-null by default and @Nullable marks the
 		// genuinely optional values.
-		for (var dir : List.of(pkgDir, commonDir, paramsDir, modulesDir,
-				pkgDir.resolve("responses/"))) {
+		var restDir = pkgDir.resolve("rest/");
+		Files.createDirectories(restDir);
+		for (var dir : List.of(pkgDir, commonDir, actionDir, actionCommonDir,
+				actionParamsDir, actionModulesDir, actionResponsesDir, restDir)) {
 			var rel = pkgDir.relativize(dir).toString().replace('\\', '.');
 			var pkgName = rel.isEmpty() ? pkg : pkg + "." + rel.replace('/', '.');
 			Files.createDirectories(dir);
@@ -213,12 +255,53 @@ public class ProjectWriter {
 		// but the writer does it right from the start)
 		var sorted = new TreeMap<>(modules);
 		for (var m : sorted.values()) {
-			writeFormatted(modulesDir.resolve(m.getJavaName() + ".java"),
-				GenModule.template(m, pkg));
+			writeFormatted(actionModulesDir.resolve(m.getJavaName() + ".java"),
+				GenModule.template(cfg, m, pkg));
 			for (var p : m.getParameters()) {
 				if (p.requiresEnum())
-					writeFormatted(paramsDir.resolve(p.getJavaType() + ".java"),
-						GenParam.template(p, pkg));
+					writeFormatted(actionParamsDir.resolve(p.getJavaType() + ".java"),
+						GenParam.template(cfg, p, pkg));
+			}
+		}
+
+		// REST API generated endpoints/models
+		if(rest != null) {
+			var writtenModels = new java.util.HashSet<String>();
+			var writtenPackages = new java.util.HashSet<String>();
+			for (var rm : rest.getModules()) {
+				var restEndpointDir = pkgDir.resolve("rest/endpoints/" + rm.getPackageSuffix().replace('.', '/') + "/");
+				var source = new java.util.ArrayList<Path>();
+				source.add(restEndpointDir);
+				for (var model : rm.getModels()) {
+					var modelSuffix = model.getPackageSuffix() == null || model.getPackageSuffix().isBlank()
+						? rm.getPackageSuffix() : model.getPackageSuffix();
+					source.add(pkgDir.resolve("rest/models/" + modelSuffix.replace('.', '/') + "/"));
+				}
+				for (var dir : source) {
+					if(!writtenPackages.add(dir.toString()))
+						continue;
+					var rel = pkgDir.relativize(dir).toString().replace('\\', '.');
+					var pkgName = rel.isEmpty() ? pkg : pkg + "." + rel.replace('/', '.');
+					Files.createDirectories(dir);
+					Files.writeString(dir.resolve("package-info.java"), """
+						@NullMarked
+						package %s;
+
+						import org.jspecify.annotations.NullMarked;
+						""".formatted(pkgName));
+				}
+				for (var model : rm.getModels()) {
+					var modelSuffix = model.getPackageSuffix() == null || model.getPackageSuffix().isBlank()
+						? rm.getPackageSuffix() : model.getPackageSuffix();
+					if(!writtenModels.add(modelSuffix + "/" + model.getName()))
+						continue;
+					var restModelDir = pkgDir.resolve("rest/models/" + modelSuffix.replace('.', '/') + "/");
+					writeFormatted(restModelDir.resolve(model.getName() + ".java"),
+						GenRestModel.template(model, pkg, prefix));
+				}
+				for (var op : rm.getOperations())
+					writeFormatted(restEndpointDir.resolve(op.getClassName() + ".java"),
+						GenRestOperation.template(cfg, op, pkg, prefix));
 			}
 		}
 

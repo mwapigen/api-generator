@@ -22,7 +22,16 @@ public class Fetcher {
 					"mediawiki-api-generator/" + online.hegner.mwapigen.apigen.Config.GENERATOR_VERSION
 					+ " (https://github.com/hegner/mediawiki-api-generator)")
 				.build();
-			return client.execute(get, resp -> EntityUtils.toString(resp.getEntity()));
+			return client.execute(get, resp -> {
+				var entity = resp.getEntity();
+				var body = entity == null ? "" : EntityUtils.toString(entity);
+				if (resp.getCode() >= 400) {
+					var snippet = body.length() > 200 ? body.substring(0, 200) : body;
+					throw new IOException("HTTP " + resp.getCode() + " fetching " + url
+						+ (snippet.isBlank() ? "" : ": " + snippet));
+				}
+				return body;
+			});
 		} catch (IOException e) {
 			throw new RuntimeException("Failed to fetch " + url, e);
 		}

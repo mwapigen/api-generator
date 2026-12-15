@@ -2,6 +2,8 @@ name: ttrpghistory
 artifactId: ttrpghistory-api
 wikis:
   - name: PF
-    url: https://pathfinderwiki.com/w/api.php
+    url: https://pathfinderwiki.com
   - name: SF
-    url: https://starfinderwiki.com/w/api.php
+    url: https://starfinderwiki.com
+rest:
+  groups: [default]

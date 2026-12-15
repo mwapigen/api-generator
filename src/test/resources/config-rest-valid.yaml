@@ -1,0 +1,7 @@
+name: testwiki
+artifactId: testwiki-api
+wikis:
+  - name: PF
+    url: https://pathfinderwiki.com
+rest:
+  groups: [default, preferred]

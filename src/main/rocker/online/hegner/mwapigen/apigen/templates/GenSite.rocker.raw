@@ -4,6 +4,7 @@
 
 package @(pkg);
 
+import java.util.EnumSet;
 import lombok.RequiredArgsConstructor;
 import lombok.Getter;
 
@@ -11,7 +12,10 @@ import lombok.Getter;
 @@RequiredArgsConstructor
 public enum @(cfg.classPrefix())Site {
 	@for((it,w):cfg.wikis()) {
-		@w.name()("@w.url()")@if(!it.last()){,}else{;}}
+		@w.name()("@w.actionURL()", "@w.restURL()")@if(!it.last()){,}else{;}}
+
+	public static final EnumSet<@(cfg.classPrefix())Site> SET_ALL = EnumSet.allOf(@(cfg.classPrefix())Site.class);
 
 	private final String apiURL;
+	private final String restURL;
 }

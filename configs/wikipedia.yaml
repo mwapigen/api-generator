@@ -2,18 +2,20 @@ name: wikipedia
 artifactId: wikipedia-api
 wikis:
   - name: EN
-    url: https://en.wikipedia.org/w/api.php
+    url: https://en.wikipedia.org
   - name: EN_WIKTIONARY
-    url: https://en.wiktionary.org/w/api.php
+    url: https://en.wiktionary.org
   - name: DE
-    url: https://de.wikipedia.org/w/api.php
+    url: https://de.wikipedia.org
   - name: FR
-    url: https://fr.wikipedia.org/w/api.php
+    url: https://fr.wikipedia.org
   - name: COMMONS
-    url: https://commons.wikimedia.org/w/api.php
+    url: https://commons.wikimedia.org
   - name: WIKIDATA
-    url: https://www.wikidata.org/w/api.php
+    url: https://www.wikidata.org
   - name: META
-    url: https://meta.wikimedia.org/w/api.php
+    url: https://meta.wikimedia.org
   - name: MWORG
-    url: https://www.mediawiki.org/w/api.php
+    url: https://www.mediawiki.org
+rest:
+  groups: [default]

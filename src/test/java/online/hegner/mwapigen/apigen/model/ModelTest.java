@@ -20,8 +20,8 @@ import online.hegner.mwapigen.apigen.fetch.DTOs.GenAPIQuery.UserGroup;
 
 class ModelTest {
 
-	private Config.WikiEntry pf = new Config.WikiEntry("PF", "https://pathfinderwiki.com/w/api.php");
-	private Config.WikiEntry sf = new Config.WikiEntry("SF", "https://starfinderwiki.com/w/api.php");
+	private Config.WikiEntry pf = new Config.WikiEntry("PF", "https://pathfinderwiki.com");
+	private Config.WikiEntry sf = new Config.WikiEntry("SF", "https://starfinderwiki.com");
 
 	// ---- helpers -------------------------------------------------------
 

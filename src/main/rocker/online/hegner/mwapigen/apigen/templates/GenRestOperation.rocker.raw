@@ -1,0 +1,155 @@
+@import online.hegner.mwapigen.apigen.Config
+@import online.hegner.mwapigen.apigen.rest.RestOperation
+
+@args(Config cfg, RestOperation op, String pkg, String prefix)
+
+package @(pkg).rest.endpoints.@(op.getPackageSuffix());
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.EnumSet;
+
+import org.apache.hc.core5.http.Method;
+import org.jspecify.annotations.Nullable;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.JsonNode;
+
+import @(pkg).@(prefix)Site;
+import @(pkg).common.@(prefix)PageTitle;
+import @(pkg).rest.@(prefix)RestAction;
+import @(pkg).rest.@(prefix)RestRequestContext;
+import @(pkg).rest.@(prefix)RestResponseContext;
+@for(imp:op.getModelImports()) {import @(pkg).rest.models.@(imp).*;}
+
+@if(op.getSummary()!=null || op.getDescription()!=null) {/**
+@if(op.getSummary()!=null) { * @(op.getSummary())
+}
+@if(op.getDescription()!=null) { * @(op.getDescription())
+}
+ */}
+public class @(op.getClassName()) implements @(prefix)RestAction<@(op.getResponse().getJavaType())> {
+	@for(p:op.getPathParams()) {private final @(p.getJavaType()) @(p.getJavaName());}
+	@for(p:op.getQueryParams()) {@if(p.isRequired()) {private final @(p.getJavaType()) @(p.getJavaName());}else{private @(p.getNullableJavaType()) @(p.getJavaName());}}
+	@for(p:op.getHeaderParams()) {@if(p.isRequired()) {private final @(p.getJavaType()) @(p.getJavaName());}else{private @(p.getNullableJavaType()) @(p.getJavaName());}}
+	@if(op.getBody()!=null) {
+		@if(op.getBody().isKindJson()) {
+			private @(op.getBody().getNullableJavaType()) requestBody;
+		}
+		@if(op.getBody().isKindForm() || op.getBody().isKindMultipart()) {
+			@for(f:op.getBody().getFields()) {private @(f.getNullableJavaType()) @(f.getJavaName());}
+		}
+	}
+
+	public static @(op.getClassName()) create(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@(p.getJavaType()) @(p.getJavaName())}) {
+		return new @(op.getClassName())(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@(p.getJavaName())});
+	}
+	@if(op.hasTitleParam()) {
+	public static @(op.getClassName()) create(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@if(p.isTitle()) {@(prefix)PageTitle @(p.getJavaName())}else{@(p.getJavaType()) @(p.getJavaName())}}) {
+		return new @(op.getClassName())(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@if(p.isTitle()) {@(p.getJavaName()).toFullTitle()}else{@(p.getJavaName())}});
+	}
+	}
+
+	private @(op.getClassName())(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@(p.getJavaType()) @(p.getJavaName())}) {
+		@for(p:op.getPathParams()) {this.@(p.getJavaName()) = @(p.getJavaName());}
+		@for(p:op.getQueryParams()) {@if(p.isRequired()) {this.@(p.getJavaName()) = @(p.getJavaName());}}
+		@for(p:op.getHeaderParams()) {@if(p.isRequired()) {this.@(p.getJavaName()) = @(p.getJavaName());}}
+	}
+	@for(p:op.getQueryParams()) {@if(!p.isRequired()) {
+		public @(op.getClassName()) @(p.getJavaName())(@(p.getNullableJavaType()) value) {
+			this.@(p.getJavaName()) = value;
+			return this;
+		}
+	}}
+	@for(p:op.getHeaderParams()) {@if(!p.isRequired()) {
+		public @(op.getClassName()) @(p.getJavaName())(@(p.getNullableJavaType()) value) {
+			this.@(p.getJavaName()) = value;
+			return this;
+		}
+	}}
+	@if(op.getBody()!=null) {
+		@if(op.getBody().isKindJson()) {
+		public @(op.getClassName()) body(@(op.getBody().getNullableJavaType()) value) {
+			this.requestBody = value;
+			return this;
+		}
+		}
+		@if(op.getBody().isKindForm() || op.getBody().isKindMultipart()) {
+			@for(f:op.getBody().getFields()) {
+		public @(op.getClassName()) @(f.getJavaName())(@(f.getNullableJavaType()) value) {
+			this.@(f.getJavaName()) = value;
+			return this;
+		}
+			}
+		}
+	}
+
+	@@Override
+	public String operation() {
+		return "@(op.getOperationId())";
+	}
+
+	@@Override
+	public Method method() {
+		return Method.@(op.getMethod());
+	}
+
+	@@Override
+	public String base() {
+		return "@(op.getBase())";
+	}
+
+	@@Override
+	public String pathTemplate() {
+		return "@(op.getPath())";
+	}
+
+	@@Override
+	public EnumSet<@(prefix)Site> supportedSites() {
+		@if(op.getSupportedSites().size() == cfg.wikis().size()) {return @(prefix)Site.SET_ALL;}else{return EnumSet.of(@for((i,s):op.getSupportedSites()) {@if(i.index()>0){, }@(prefix)Site.@(s)});}
+	}
+
+	@@Override
+	public void configure(@(prefix)RestRequestContext ctx) {
+		@for(p:op.getPathParams()) {ctx.path("@(p.getRawName())", @(p.getJavaName()));}
+		@for(p:op.getQueryParams()) {ctx.query("@(p.getRawName())", @(p.getJavaName()));}
+		@for(p:op.getHeaderParams()) {ctx.header("@(p.getRawName())", @(p.getJavaName()));}
+		@if(op.getResponse().getContentType()!=null) {ctx.header("Accept", "@(op.getResponse().getContentType())");}
+		@if(op.getBody()!=null) {
+			@if(op.getBody().isKindJson()) {
+				@if(op.getBody().isRequired()) {
+		if(requestBody == null)
+			throw new IllegalArgumentException("Request body is required");
+				}
+		if(requestBody != null)
+			ctx.jsonBody(requestBody);
+			}
+			@if(op.getBody().isKindForm() || op.getBody().isKindMultipart()) {
+				@if(op.getBody().isKindMultipart()) {ctx.multipart();}
+				@for(f:op.getBody().getFields()) {
+					@if(f.isBinary()) {
+		ctx.file("@(f.getRawName())", @(f.getJavaName()), "@(f.getRawName())");
+					}
+					else {
+		ctx.form("@(f.getRawName())", @(f.getJavaName()));
+					}
+				}
+			}
+		}
+	}
+
+	@@Override
+	public @(op.getResponse().getNullableJavaType()) decode(@(prefix)RestResponseContext response) {
+		@if(op.getResponse().isVoid()) {return null;}
+		else if(op.getResponse().isText()) {return response.text();}
+		else if(op.getResponse().isBinary()) {return response.body();}
+		else if(op.getResponse().isJsonNode()) {return response.readJson(JsonNode.class);}
+		else if(op.getResponse().isJsonArray()) {return response.readJson(new TypeReference<@(op.getResponse().getJavaType())>() {});}
+		else if(op.getResponse().isJsonObject()) {
+			@if(op.getResponse().getJavaType().contains("<")) {return response.readJson(new TypeReference<@(op.getResponse().getJavaType())>() {});}
+			else {return response.readJson(@(op.getResponse().getJavaType()).class);}
+		}
+		else {return response.readJson(@(op.getResponse().getJavaType()).class);}
+	}
+}

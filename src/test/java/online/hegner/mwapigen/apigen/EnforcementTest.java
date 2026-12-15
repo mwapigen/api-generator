@@ -18,7 +18,7 @@ import org.junit.jupiter.api.condition.EnabledIf;
  */
 class EnforcementTest {
 
-	private static final Path RUNTIME_AAPI = Path.of("src/main/resources/runtime/ApiExecutor.java.tpl");
+	private static final Path RUNTIME_AAPI = Path.of("src/main/resources/runtime/action/ActionExecutor.java.tpl");
 	private static final Path GEN_MODULE = Path.of(
 		"src/main/rocker/online/hegner/mwapigen/apigen/templates/GenModule.rocker.raw");
 
@@ -40,7 +40,7 @@ class EnforcementTest {
 	void generatedModuleHasSupportSet() throws Exception {
 		// uses output/ from an acceptance run (Part 1 Task 10)
 		var query = Path.of("output", "ttrpghistory", "src", "main", "java",
-			"online", "hegner", "mwapigen", "ttrpghistory", "modules", "Query.java");
+			"online", "hegner", "mwapigen", "ttrpghistory", "action", "modules", "Query.java");
 		assertTrue(Files.exists(query), "run the generator first (Part 1 Task 10)");
 		var src = Files.readString(query);
 		var matcher = Pattern.compile("supportedSites\\(\\)\\s*\\{[^}]*\\}").matcher(src);
@@ -60,7 +60,7 @@ class EnforcementTest {
 		var src = Files.readString(module);
 		var matcher = Pattern.compile("supportedSites\\(\\)\\s*\\{[^}]*\\}").matcher(src);
 		assertTrue(matcher.find(), "module must render supportedSites()");
-		assertEquals("return java.util.Set.of(Site.EN);",
+		assertEquals("return java.util.EnumSet.of(Site.EN);",
 			matcher.group().lines().map(String::trim).filter(l -> l.startsWith("return")).findFirst().orElseThrow(),
 			"a module supported by one site must render a one-element set");
 	}

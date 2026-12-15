@@ -354,4 +354,26 @@ public class APIParam {
 	public boolean requiresEnum() {
 		return enumValues != null;
 	}
+
+	/** true when this parameter exists on every site that has the module */
+	public boolean hasFullSiteSupport() {
+		if(module == null || module.getSupportedWikis() == null || supportedWikis == null)
+			return false;
+		return !module.getSupportedWikis().isEmpty()
+			&& supportedWikis.containsAll(module.getSupportedWikis());
+	}
+
+	/** true when every enum value is valid on every site that has the module */
+	public boolean enumValuesHaveFullSiteSupport() {
+		if(!hasFullSiteSupport())
+			return false;
+		if(!requiresEnum())
+			return true;
+		for(var value : enumValues) {
+			if(value.getSupportedWikis() == null
+					|| !value.getSupportedWikis().containsAll(module.getSupportedWikis()))
+				return false;
+		}
+		return true;
+	}
 }
