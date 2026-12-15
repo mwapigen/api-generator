@@ -14,28 +14,13 @@ permissions:
   contents: read
 
 jobs:
-  discover:
-    runs-on: ubuntu-latest
-    outputs:
-      configs: ${{ steps.configs.outputs.configs }}
-    steps:
-      - uses: actions/checkout@v5
-      - id: configs
-        run: |
-          configs=$(find configs -maxdepth 1 -name '*.yaml' -printf '%f\n' \
-            | sed 's/\.yaml$//' \
-            | sort \
-            | jq -R . | jq -s -c .)
-          echo "configs=${configs}" >> "$GITHUB_OUTPUT"
-
   regenerate:
-    needs: discover
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        config: ${{ fromJson(needs.discover.outputs.configs) }}
+        config: [ttrpghistory, wikipedia]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -71,29 +56,29 @@ jobs:
             --cache-dir .cache/api \
             --skip-compile-check
 
-      - name: Resolve client repository
-        id: repo
+      - name: Configure deploy key
         env:
           CONFIG: ${{ matrix.config }}
+          DEPLOY_KEY: ${{ secrets[format('DEPLOY_KEY_{0}', matrix.config)] }}
         run: |
-          ARTIFACT_ID=$(sed -n 's/^artifactId:[[:space:]]*//p' "configs/${CONFIG}.yaml" \
-            | head -n 1 | tr -d '[:space:]"'\''')
-          if [ -z "${ARTIFACT_ID}" ]; then
-            echo "No artifactId in configs/${CONFIG}.yaml" >&2
+          if [ -z "${DEPLOY_KEY}" ]; then
+            echo "Missing deploy key secret for config: ${CONFIG}" >&2
             exit 1
           fi
-          echo "artifact_id=${ARTIFACT_ID}" >> "$GITHUB_OUTPUT"
-          echo "repository=mwapigen/${ARTIFACT_ID}" >> "$GITHUB_OUTPUT"
+          mkdir -p "$HOME/.ssh"
+          chmod 700 "$HOME/.ssh"
+          printf '%s\n' "${DEPLOY_KEY}" > "$HOME/.ssh/deploy_key"
+          chmod 600 "$HOME/.ssh/deploy_key"
+          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes" >> "$GITHUB_ENV"
 
       - name: Check for changes against main
         id: detect
         env:
-          GH_TOKEN: ${{ secrets.CLIENT_REPO_TOKEN }}
-          REPO: ${{ steps.repo.outputs.repository }}
           CONFIG: ${{ matrix.config }}
         run: |
+          REPO="mwapigen/${CONFIG}-api"
           rm -rf client-clone client-compare
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" client-clone
+          git clone "git@github.com:${REPO}.git" client-clone
           OLD_VERSION=""
           if [ -f client-clone/pom.xml ]; then
             OLD_VERSION=$(sed -n 's:.*<version>\(.*\)</version>.*:\1:p' client-clone/pom.xml | head -n 1)
