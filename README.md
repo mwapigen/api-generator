@@ -63,26 +63,24 @@ Action-only.
 
 ## Client builds and releases
 
-`.github/workflows/regenerate.yml` builds only the Paizo wiki client
-(`ttrpghistory`) on every push to `main`; manual dispatch builds both
-clients. Pull requests build both through `.github/workflows/ci.yml`. Those
-runs compile the generated clients but do not touch the client repositories.
+`.github/workflows/test.yml` runs on every push. It compiles and tests the
+generator (`mvn verify`), generates `ttrpghistory`, and compiles and tests
+that generated client. It does not touch the client repositories.
 
-A GitHub release publishes the clients. The release tag (without a leading
-`v`) becomes the project version before the generator is built, and the
-pipeline pushes to the GitHub repo named by each config's `repo:` field
-(default `<name>-api`) only when the generated content changed. Change
-detection regenerates with the committed client version first and diffs; a
-clean diff means nothing is pushed.
+`.github/workflows/regenerate.yml` runs weekly and on manual dispatch. It
+generates every `configs/*.yaml` client, compares the generated tree with
+the client repository's `main` branch ignoring the Maven version, and
+pushes a new commit and version tag only when the generated content
+changed. Client repositories are always `mwapigen/<artifactId>`.
 
 Nothing is pushed unless the regenerated client passes a clean
-`mvn compile`; a failed compile check fails the job (the other configs
+`mvn test`; a failed compile or test check fails the job (the other configs
 still run) and leaves the client repo at its last good version.
 
-Clients are versioned `<releaseVersion>.<yyyyMMdd>`. Dependency updates
+Clients are versioned `<generatorVersion>.<yyyyMMdd>`. Dependency updates
 flow in via Dependabot: the generated pom's dependency versions come from
 this repo's pom properties, so a Dependabot bump here propagates to the
-next published client.
+next regenerated client.
 
 Required secret: `CLIENT_REPO_TOKEN` — a PAT (or GitHub App token) with
 write access to the client repos.

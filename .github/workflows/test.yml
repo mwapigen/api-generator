@@ -1,0 +1,45 @@
+name: Test
+
+on:
+  push:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      - name: Compile and test generator
+        run: mvn -B verify
+
+      - name: Cache MediaWiki responses
+        uses: actions/cache@v4
+        with:
+          path: .cache/api
+          key: mwapi-ttrpghistory-${{ hashFiles('configs/**', 'pom.xml') }}
+          restore-keys: |
+            mwapi-ttrpghistory-
+
+      - name: Generate ttrpghistory
+        run: |
+          java -jar target/api-generator-*.jar \
+            --config configs/ttrpghistory.yaml \
+            --out target/generated/ttrpghistory \
+            --cache-dir .cache/api \
+            --skip-compile-check
+
+      - name: Compile and test ttrpghistory
+        run: mvn -B -f target/generated/ttrpghistory/pom.xml clean test

@@ -64,5 +64,5 @@ java -jar target/api-generator-*.jar \
 - `RestModelBuilderTest` covers discovery/group filtering and OpenAPI model mapping; `RestTemplateTest` compiles generated REST endpoint/model code and runs it against a local mock HTTP server.
 - `ProjectWriterTest` asserts generated layout, file count, support checks, upload handling, and README details.
 - `DeterminismTest` and network cases in `EnforcementTest` require `GEN_INTEGRATION=1`; they are skipped by default.
-- CI `build` runs `mvn verify` on push/PR; `generated-clients` runs on PRs. The `Clients` workflow builds only `ttrpghistory` on pushes to `main`, builds both configs on manual dispatch, and only pushes to the client repos on a published GitHub release. Do not assume `mvn verify` validates generated clients.
+- The `Test` workflow runs on every push: `mvn verify`, generate `ttrpghistory`, then compile and test it (`mvn test`). The `Regenerate` workflow runs weekly/manual for all configs and pushes to `mwapigen/<artifactId>` only when generated content differs from `main` (ignoring the Maven version). Do not assume `mvn verify` validates generated clients.
 - `docs/superpowers/` contains design/plan background, not authoritative commands.
