@@ -4,3 +4,8 @@ updates:
     directory: /
     schedule:
       interval: daily
+    groups:
+      maven minors:
+        update-types:
+          - "patch"
+          - "minor"
