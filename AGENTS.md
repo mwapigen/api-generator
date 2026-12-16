@@ -51,6 +51,7 @@ java -jar target/api-generator-*.jar \
 - Generated poms enable Checker Framework nullness by default and currently compile with zero warnings. Only two necessary suppressions remain (`unchecked` response cast, bound `this::addSuppressed`); avoid adding new ones. Generated `action.parameters` value enums are skipped with `-AskipDefs` because large constant tables (e.g. Wikipedia) make Checker flow analysis take tens of minutes; keep the rest checked.
 - Required generated module fields are initialized by the private constructor; `create(...)` delegates to it.
 - REST generation is enabled by top-level `rest.groups` and discovers specs per site from `url + restDiscoveryPath + /specs/v0/discovery`; do not add explicit spec URL lists or a duplicate REST runtime.
+- Generated clients include `.github/workflows/publish.yml`, which runs only on `main`, compiles/tests, and deploys to Sonatype Central with the repo's `SONARTYPE_DEPLOY_SECRET`; the generated pom's `release` profile supplies sources, javadoc, GPG signing, and `central-publishing-maven-plugin`.
 
 ## Template-editing quirks
 

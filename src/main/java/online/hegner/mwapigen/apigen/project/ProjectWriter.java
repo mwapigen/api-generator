@@ -178,6 +178,11 @@ public class ProjectWriter {
 		Files.writeString(outDir.resolve("LICENSE"),
 			readResource("/templates/LICENSE"));
 
+		var workflowsDir = outDir.resolve(".github/workflows");
+		Files.createDirectories(workflowsDir);
+		Files.writeString(workflowsDir.resolve("publish.yml"),
+			readResource("/templates/publish.yml.tpl"));
+
 		// Let Lombok copy JSpecify nullness annotations from fields to the
 		// getters/setters/constructor parameters it generates.
 		Files.writeString(outDir.resolve("lombok.config"), """

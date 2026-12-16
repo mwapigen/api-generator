@@ -81,6 +81,14 @@ class ProjectWriterTest {
 			"Jackson creator parameter names must be enabled");
 		assertTrue(pom.contains("<arg>-AskipDefs=.*\\.action\\.parameters\\..*</arg>"),
 			"large generated parameter value enums must be skipped by the nullness checker");
+		assertTrue(pom.contains("<name>{{GROUP_ID}}:{{ARTIFACT_ID}}</name>"));
+		assertTrue(pom.contains("<artifactId>central-publishing-maven-plugin</artifactId>"),
+			"release profile must publish to the Sonatype Central Portal");
+		assertTrue(pom.contains("<publishingServerId>central</publishingServerId>"));
+		assertTrue(pom.contains("<artifactId>maven-gpg-plugin</artifactId>"),
+			"Maven Central artifacts must be signed");
+		assertTrue(pom.contains("<artifactId>maven-source-plugin</artifactId>"));
+		assertTrue(pom.contains("<artifactId>maven-javadoc-plugin</artifactId>"));
 	}
 
 	// ---- full project write ----------------------------------------------
@@ -122,7 +130,19 @@ class ProjectWriterTest {
 		assertTrue(pom.contains("<groupId>online.hegner.mwapigen</groupId>"));
 		assertTrue(pom.contains("<artifactId>testwiki-api</artifactId>"));
 		assertTrue(pom.contains("<version>" + Config.GENERATOR_VERSION + ".20261210</version>"));
+		assertTrue(pom.contains("<name>online.hegner.mwapigen:testwiki-api</name>"));
+		assertTrue(pom.contains("<deploymentName>testwiki-api-"
+			+ Config.GENERATOR_VERSION + ".20261210</deploymentName>"));
 		assertFalse(pom.contains("{{"));
+		var workflow = Files.readString(outDir.resolve(".github/workflows/publish.yml"));
+		assertTrue(workflow.contains("branches: [main]"), "publish workflow must run on main");
+		assertTrue(workflow.contains("if: github.ref == 'refs/heads/main'"),
+			"manual publish runs must be restricted to main");
+		assertTrue(workflow.contains("secrets.SONARTYPE_DEPLOY_SECRET"),
+			"publish workflow must read Sonatype credentials from the repo secret");
+		assertTrue(workflow.contains("mvn -B -Pnullness,release clean deploy"),
+			"publish workflow must compile, test and deploy with nullness checks");
+		assertFalse(workflow.contains("pull_request"));
 		// runtime classes: substituted, not formatted
 		var client = Files.readString(pkgDir.resolve("MWMediaWikiClient.java"));
 		assertTrue(client.startsWith("package online.hegner.mwapigen.testwiki;"));
