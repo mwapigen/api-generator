@@ -137,8 +137,5 @@ jobs:
           fi
           git config user.name "mwapi-generator-bot"
           git config user.email "bot@users.noreply.github.com"
-          git commit -m "Regenerate ${CONFIG} for ${VERSION_DATE}"
-          if [ -n "${NEW_VERSION}" ]; then
-            git tag -a "v${NEW_VERSION}" -m "Release ${NEW_VERSION}"
-          fi
+          git commit -m "Version ${VERSION_DATE}"
           git push --follow-tags origin HEAD:main
