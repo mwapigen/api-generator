@@ -140,8 +140,15 @@ class ProjectWriterTest {
 			"manual publish runs must be restricted to main");
 		assertTrue(workflow.contains("secrets.SONARTYPE_DEPLOY_SECRET"),
 			"publish workflow must read Sonatype credentials from the repo secret");
+		assertTrue(workflow.contains("secrets.GPG_PRIVATE_KEY")
+			&& workflow.contains("secrets.GPG_PASSPHRASE"),
+			"publish workflow must use the permanent GPG signing key secrets");
+		assertTrue(workflow.contains("MAVEN_GPG_PASSPHRASE"),
+			"publish workflow must pass the GPG passphrase to Maven");
 		assertTrue(workflow.contains("mvn -B -Pnullness,release clean deploy"),
 			"publish workflow must compile, test and deploy with nullness checks");
+		assertFalse(workflow.contains("--quick-generate-key"),
+			"publish workflow must not generate an ephemeral signing key");
 		assertFalse(workflow.contains("pull_request"));
 		// runtime classes: substituted, not formatted
 		var client = Files.readString(pkgDir.resolve("MWMediaWikiClient.java"));

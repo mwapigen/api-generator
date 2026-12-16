@@ -52,10 +52,22 @@ jobs:
           ET.ElementTree(settings).write(path, encoding="utf-8", xml_declaration=True)
           PY
 
-      - name: Configure ephemeral GPG signing key
+      - name: Import GPG signing key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
-          gpg --batch --pinentry-mode loopback --passphrase '' \
-            --quick-generate-key "mwapigen release bot <mwapigen@users.noreply.github.com>" rsa3072 sign 1y
+          if [ -z "$GPG_PRIVATE_KEY" ]; then
+            echo "Missing GPG_PRIVATE_KEY secret" >&2
+            exit 1
+          fi
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
       - name: Compile, test and deploy
-        run: mvn -B -Pnullness,release clean deploy
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$MAVEN_GPG_PASSPHRASE" ]; then
+            echo "Missing GPG_PASSPHRASE secret" >&2
+            exit 1
+          fi
+          mvn -B -Pnullness,release clean deploy
