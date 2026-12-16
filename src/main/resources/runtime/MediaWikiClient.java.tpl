@@ -28,18 +28,20 @@ import {{PACKAGE}}.common.{{PREFIX}}HttpTransport;
 import {{PACKAGE}}.common.{{PREFIX}}NS;
 import {{PACKAGE}}.common.{{PREFIX}}PageCache;
 import {{PACKAGE}}.common.{{PREFIX}}PageRef;
+import {{PACKAGE}}.common.{{PREFIX}}PageRefCreator;
 import {{PACKAGE}}.common.{{PREFIX}}PageTitle;
 import {{PACKAGE}}.common.{{PREFIX}}Retry;
 import {{PACKAGE}}.common.{{PREFIX}}RetryStrategy;
 import {{PACKAGE}}.rest.{{PREFIX}}RestClient;
 import {{PACKAGE}}.rest.{{PREFIX}}RestExecutor;
 import lombok.Getter;
+import lombok.NonNull;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JavaType;
 
 @Slf4j
-public class {{PREFIX}}MediaWikiClient implements Closeable {
+public class {{PREFIX}}MediaWikiClient implements Closeable, {{PREFIX}}PageRefCreator {
 
 	@Getter
 	private final String botname;
@@ -159,27 +161,33 @@ public class {{PREFIX}}MediaWikiClient implements Closeable {
 		return action.page(title);
 	}
 
-	public @Nullable {{PREFIX}}PageRef createPageRef(@Nullable Integer pageid, @Nullable String title) {
+	@Override
+	public {{PREFIX}}PageRef createPageRef(int pageid, @NonNull String title) {
 		return action.createPageRef(pageid, title);
 	}
 
-	public @Nullable {{PREFIX}}PageRef createPageRef(@Nullable Integer pageid, @Nullable {{PREFIX}}PageTitle title) {
+	@Override
+	public {{PREFIX}}PageRef createPageRef(int pageid, @NonNull {{PREFIX}}PageTitle title) {
 		return action.createPageRef(pageid, title);
 	}
 
-	public @Nullable {{PREFIX}}PageRef createPageRef(@Nullable String title) {
+	@Override
+	public {{PREFIX}}PageRef createPageRef(@NonNull String title) {
 		return action.createPageRef(title);
 	}
 
-	public @Nullable {{PREFIX}}PageRef createPageRef(int pageid) {
+	@Override
+	public {{PREFIX}}PageRef createPageRef(int pageid) {
 		return action.createPageRef(pageid);
 	}
 
-	public @Nullable {{PREFIX}}PageRef createPageRef(@Nullable {{PREFIX}}PageTitle title) {
+	@Override
+	public {{PREFIX}}PageRef createPageRef(@NonNull {{PREFIX}}PageTitle title) {
 		return action.createPageRef(title);
 	}
 
-	public @Nullable {{PREFIX}}PageRef createPageRef({{PREFIX}}NS ns, @Nullable String name) {
+	@Override
+	public {{PREFIX}}PageRef createPageRef(@NonNull {{PREFIX}}NS ns, @NonNull String name) {
 		return action.createPageRef(ns, name);
 	}
 

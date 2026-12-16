@@ -159,7 +159,7 @@ class ProjectWriterTest {
 			"executors must delegate retries to the pluggable strategy");
 		assertTrue(executor.contains("PageCache pageCache"),
 			"executors must accept a configurable page cache");
-		// all 44 runtime templates at their expected locations
+		// all 45 runtime templates at their expected locations
 		for (var rel : List.of("MWMediaWikiClient.java",
 			"action/MWActionClient.java", "action/MWActionExecutor.java",
 			"action/common/MWActionExceptions.java", "action/common/MWJsonMerge.java",
@@ -177,6 +177,7 @@ class ProjectWriterTest {
 			"common/MWContainsPageRef.java", "common/MWExceptions.java",
 			"common/MWHttpTransport.java", "common/MWPageCache.java",
 			"common/MWPageIdResolver.java", "common/MWPageRef.java",
+			"common/MWPageRefCreator.java",
 			"common/MWPageTitle.java", "common/MWRetry.java", "common/MWRetryStrategy.java",
 			"rest/MWRestAction.java", "rest/MWRestClient.java",
 			"rest/MWRestException.java", "rest/MWRestExecutor.java",
@@ -226,9 +227,9 @@ class ProjectWriterTest {
 		assertTrue(Files.exists(pkgDir.resolve("action/modules/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/parameters/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("rest/package-info.java")));
-		// total file count: 44 runtime + Site + 3 siteinfo enums + 2 modules
+		// total file count: 45 runtime + Site + 3 siteinfo enums + 2 modules
 		// + its param enum + 8 package-info files
-		assertEquals(59, countFiles(outDir, "src/main/java"));
+		assertEquals(60, countFiles(outDir, "src/main/java"));
 	}
 
 	@Test

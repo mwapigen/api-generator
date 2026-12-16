@@ -40,42 +40,53 @@ public class {{PREFIX}}PageRef implements {{PREFIX}}ContainsPageRef, Comparable<
 	}
 
 	/**
-	 * Returns null when neither a positive id nor a proper title is given;
-	 * otherwise returns an id-only, title-only or combined reference.
+	 * Deserializes a page reference. Returns null when neither a positive id nor
+	 * a proper title is present in the JSON.
 	 */
 	@JsonCreator
-	public static @Nullable {{PREFIX}}PageRef of(
+	private static @Nullable {{PREFIX}}PageRef fromJson(
 			@JacksonInject @NonNull {{PREFIX}}PageIdResolver client,
 			@JsonProperty("pageid") @Nullable Integer pageid,
 			@JsonProperty("title") @Nullable String title) {
 		return create(client, pageid, title == null ? null : {{PREFIX}}PageTitle.of(title));
 	}
 
-	public static @Nullable {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client,
-			@Nullable Integer pageid, @Nullable {{PREFIX}}PageTitle title) {
-		return create(client, pageid, title);
+	public static {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client,
+			int pageid, @NonNull String title) {
+		return requireRef(create(client, pageid, {{PREFIX}}PageTitle.of(title)), "Invalid page id or title");
 	}
 
-	public static @Nullable {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client, @Nullable String title) {
-		return create(client, null, title == null || title.isBlank() ? null : {{PREFIX}}PageTitle.of(title));
+	public static {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client,
+			int pageid, @NonNull {{PREFIX}}PageTitle title) {
+		return requireRef(create(client, pageid, title), "Invalid page id or title");
 	}
 
-	public static @Nullable {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client, int pageid) {
-		return create(client, pageid, null);
+	public static {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client,
+			@NonNull String title) {
+		return requireRef(create(client, null, {{PREFIX}}PageTitle.of(title)), "Invalid page title: "+title);
 	}
 
-	public static @Nullable {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client, @Nullable {{PREFIX}}PageTitle title) {
-		return create(client, null, title);
+	public static {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client, int pageid) {
+		return requireRef(create(client, pageid, null), "Invalid page id: "+pageid);
 	}
 
-	public static @Nullable {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client,
-			{{PREFIX}}NS ns, @Nullable String name) {
-		if(name == null || name.isBlank())
-			return null;
-		return create(client, null, {{PREFIX}}PageTitle.of(ns, name));
+	public static {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client,
+			@NonNull {{PREFIX}}PageTitle title) {
+		return requireRef(create(client, null, title), "Invalid page title: "+title);
 	}
 
-	private static @Nullable {{PREFIX}}PageRef create(@NonNull {{PREFIX}}PageIdResolver client,
+	public static {{PREFIX}}PageRef of(@NonNull {{PREFIX}}PageIdResolver client,
+			@NonNull {{PREFIX}}NS ns, @NonNull String name) {
+		return requireRef(create(client, null, {{PREFIX}}PageTitle.of(ns, name)), "Invalid page title: "+name);
+	}
+
+	private static {{PREFIX}}PageRef requireRef(@Nullable {{PREFIX}}PageRef ref, String message) {
+		if(ref == null)
+			throw new IllegalArgumentException(message);
+		return ref;
+	}
+
+	static @Nullable {{PREFIX}}PageRef create(@NonNull {{PREFIX}}PageIdResolver client,
 			@Nullable Integer pageid, @Nullable {{PREFIX}}PageTitle title) {
 		var cleanTitle = title;
 		if(cleanTitle != null && (cleanTitle.getName() == null || cleanTitle.getName().isBlank()))
@@ -206,7 +217,7 @@ public class {{PREFIX}}PageRef implements {{PREFIX}}ContainsPageRef, Comparable<
 		var knownTitle = getTitle();
 		if(knownTitle == null)
 			return this;
-		var ref = of(client, id, {{PREFIX}}PageTitle.of(ns, knownTitle.getName()));
+		var ref = create(client, id, {{PREFIX}}PageTitle.of(ns, knownTitle.getName()));
 		return ref == null ? this : ref;
 	}
 }

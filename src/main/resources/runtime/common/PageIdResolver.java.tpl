@@ -25,26 +25,28 @@ public interface {{PREFIX}}PageIdResolver {
 	public void cache({{PREFIX}}PageTitle title, int id);
 
 	public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable Integer pageid, @Nullable String title) {
-		return {{PREFIX}}PageRef.of(this, pageid, title);
+		return {{PREFIX}}PageRef.create(this, pageid, title == null ? null : {{PREFIX}}PageTitle.of(title));
 	}
 
 	public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable Integer pageid, @Nullable {{PREFIX}}PageTitle title) {
-		return {{PREFIX}}PageRef.of(this, pageid, title);
+		return {{PREFIX}}PageRef.create(this, pageid, title);
 	}
 
 	public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable String title) {
-		return {{PREFIX}}PageRef.of(this, title);
+		return {{PREFIX}}PageRef.create(this, null, title == null ? null : {{PREFIX}}PageTitle.of(title));
 	}
 
 	public default @Nullable {{PREFIX}}PageRef createPageRef(int pageid) {
-		return {{PREFIX}}PageRef.of(this, pageid);
+		return {{PREFIX}}PageRef.create(this, pageid, null);
 	}
 
 	public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable {{PREFIX}}PageTitle title) {
-		return {{PREFIX}}PageRef.of(this, title);
+		return {{PREFIX}}PageRef.create(this, null, title);
 	}
 
 	public default @Nullable {{PREFIX}}PageRef createPageRef({{PREFIX}}NS ns, @Nullable String name) {
-		return {{PREFIX}}PageRef.of(this, ns, name);
+		if(name == null)
+			return null;
+		return {{PREFIX}}PageRef.create(this, null, {{PREFIX}}PageTitle.of(ns, name));
 	}
 }

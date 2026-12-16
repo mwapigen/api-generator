@@ -443,16 +443,25 @@ class ResponseTemplateTest {
 		var pageRefClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageRef");
 		var siteClass = loader.loadClass(PACKAGE + "." + PREFIX + "Site");
 		var resolverClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageIdResolver");
-		var of = pageRefClass.getMethod("of", resolverClass, Integer.class, String.class);
+		var of = pageRefClass.getMethod("of", resolverClass, int.class, String.class);
+		var ofId = pageRefClass.getMethod("of", resolverClass, int.class);
+		var ofTitle = pageRefClass.getMethod("of", resolverClass, String.class);
+		var create = resolverClass.getMethod("createPageRef", Integer.class, String.class);
 
 		setField(resolver, "id", 123);
 		var both = of.invoke(null, resolver, 123, "Foo");
-		var idOnly = of.invoke(null, resolver, 123, null);
-		var titleOnly = of.invoke(null, resolver, null, "Bar");
+		var idOnly = create.invoke(resolver, 123, null);
+		var titleOnly = ofTitle.invoke(null, resolver, "Bar");
 
-		assertNull(of.invoke(null, resolver, 0, ""));
-		assertNull(of.invoke(null, resolver, -1, null));
-		assertNull(of.invoke(null, resolver, null, "   "));
+		var invalid = assertThrows(java.lang.reflect.InvocationTargetException.class,
+			() -> of.invoke(null, resolver, 0, ""));
+		assertInstanceOf(IllegalArgumentException.class, invalid.getCause());
+		invalid = assertThrows(java.lang.reflect.InvocationTargetException.class,
+			() -> ofId.invoke(null, resolver, -1));
+		assertInstanceOf(IllegalArgumentException.class, invalid.getCause());
+		invalid = assertThrows(java.lang.reflect.InvocationTargetException.class,
+			() -> ofTitle.invoke(null, resolver, "   "));
+		assertInstanceOf(IllegalArgumentException.class, invalid.getCause());
 
 		assertEquals(123, ((Number) call(both, "getPageid")).intValue());
 		assertEquals("Foo", call(call(both, "getTitle"), "toFullTitle"));
@@ -462,8 +471,7 @@ class ResponseTemplateTest {
 		assertNull(call(titleOnly, "getPageid"));
 		assertEquals("Bar", call(call(titleOnly, "getTitle"), "toFullTitle"));
 
-		// resolver.createPageRef(...) matches PageRef.of(resolver, ...)
-		var create = resolverClass.getMethod("createPageRef", Integer.class, String.class);
+		// resolver.createPageRef(...) still accepts nullable parts
 		assertEquals(both, create.invoke(resolver, 123, "Foo"));
 		assertEquals(idOnly, create.invoke(resolver, 123, null));
 		assertEquals(titleOnly, create.invoke(resolver, null, "Bar"));
@@ -492,12 +500,12 @@ class ResponseTemplateTest {
 		assertNull(JSON.readValue("{}", pageRefClass));
 
 		// identity is site + id; a title-only reference resolves and caches
-		var resolvedTitleOnly = of.invoke(null, resolver, null, "Resolve Me");
+		var resolvedTitleOnly = ofTitle.invoke(null, resolver, "Resolve Me");
 		setField(resolver, "id", 123);
 		setField(resolver, "calls", 0);
 		assertEquals(123, ((Number) call(resolvedTitleOnly, "getId")).intValue());
 		assertEquals(1, ((Number) getField(resolver, "calls")).intValue());
-		var cachedTitleOnly = of.invoke(null, resolver, null, "Resolve Me");
+		var cachedTitleOnly = ofTitle.invoke(null, resolver, "Resolve Me");
 		assertEquals(123, ((Number) call(cachedTitleOnly, "getId")).intValue());
 		assertEquals(1, ((Number) getField(resolver, "calls")).intValue());
 
@@ -519,17 +527,17 @@ class ResponseTemplateTest {
 		var resolvedTitle = titleOf.invoke(null, "Resolved From Id");
 		setField(resolver, "title", resolvedTitle);
 		setField(resolver, "titleCalls", 0);
-		var idOnlyForTitle = of.invoke(null, resolver, 777, null);
+		var idOnlyForTitle = ofId.invoke(null, resolver, 777);
 		assertNull(call(idOnlyForTitle, "getKnownTitle"));
 		assertEquals("Resolved From Id", call(call(idOnlyForTitle, "getTitle"), "toFullTitle"));
 		assertEquals(1, ((Number) getField(resolver, "titleCalls")).intValue());
 		assertEquals("Resolved From Id", call(call(idOnlyForTitle, "getKnownTitle"), "toFullTitle"));
-		var cachedIdForTitle = of.invoke(null, resolver, 777, null);
+		var cachedIdForTitle = ofId.invoke(null, resolver, 777);
 		assertEquals("Resolved From Id", call(call(cachedIdForTitle, "getTitle"), "toFullTitle"));
 		assertEquals(1, ((Number) getField(resolver, "titleCalls")).intValue());
 
 		// serialization only includes a title once it is actually known
-		var idOnlyForSerialization = of.invoke(null, resolver, 888, null);
+		var idOnlyForSerialization = ofId.invoke(null, resolver, 888);
 		var beforeResolve = JSON.readTree(JSON.writeValueAsString(idOnlyForSerialization));
 		assertFalse(beforeResolve.has("title"));
 		assertEquals(888, beforeResolve.get("pageid").intValue());
@@ -542,11 +550,12 @@ class ResponseTemplateTest {
 	void pageRefResolutionIsThreadSafe() throws Exception {
 		var pageRefClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageRef");
 		var resolverClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageIdResolver");
-		var of = pageRefClass.getMethod("of", resolverClass, Integer.class, String.class);
+		var ofTitle = pageRefClass.getMethod("of", resolverClass, String.class);
+		var ofId = pageRefClass.getMethod("of", resolverClass, int.class);
 
 		setField(resolver, "id", 555);
 		setField(resolver, "calls", 0);
-		var titleOnly = of.invoke(null, resolver, null, "Concurrent Title");
+		var titleOnly = ofTitle.invoke(null, resolver, "Concurrent Title");
 		var pool = Executors.newFixedThreadPool(8);
 		try {
 			var start = new CountDownLatch(1);
@@ -569,7 +578,7 @@ class ResponseTemplateTest {
 			.invoke(null, "Concurrent Resolved Title");
 		setField(resolver, "title", resolvedTitle);
 		setField(resolver, "titleCalls", 0);
-		var idOnly = of.invoke(null, resolver, 992, null);
+		var idOnly = ofId.invoke(null, resolver, 992);
 		var titlePool = Executors.newFixedThreadPool(8);
 		try {
 			var start = new CountDownLatch(1);

@@ -100,6 +100,7 @@ public class ProjectWriter {
 		"runtime/common/PageCache.java.tpl",
 		"runtime/common/PageIdResolver.java.tpl",
 		"runtime/common/PageRef.java.tpl",
+		"runtime/common/PageRefCreator.java.tpl",
 		"runtime/common/PageTitle.java.tpl",
 		"runtime/common/Retry.java.tpl",
 		"runtime/common/RetryStrategy.java.tpl",
