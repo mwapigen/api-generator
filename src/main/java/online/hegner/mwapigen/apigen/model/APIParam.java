@@ -106,8 +106,8 @@ public class APIParam {
 			// the shared siteinfo enums are generated classes like everything
 			// else, so their type names carry the class prefix too
 			r.javaType = switch (r.type) {
-				case NAMESPACE -> m.getClassPrefix() + "NS";
-				case GROUP -> m.getClassPrefix() + "UserGroup";
+				case NAMESPACE -> "NS";
+				case GROUP -> "UserGroup";
 				default -> r.type.getJavaType();
 			};
 		}
@@ -120,7 +120,7 @@ public class APIParam {
 
 		r.javaParamValueType = r.javaType;
 		if (r.isSubmodule())
-			r.javaParamValueType = r.getJavaModuleType();
+			r.javaParamValueType = r.getJavaModuleType() + "<?>";
 
 		if (r.type == GenAPIParameterType.ENUM) {
 			r.enumValues = new ArrayList<>();

@@ -45,7 +45,6 @@ import online.hegner.mwapigen.apigen.templates.GenUserGroup;
 class RestTemplateTest {
 
 	private static final String PACKAGE = "testrest";
-	private static final String PREFIX = "MW";
 
 	@Test
 	void generatedRestClientExecutesGetPostTextEncodingAndErrors(@TempDir Path tmp) throws Exception {
@@ -55,35 +54,44 @@ class RestTemplateTest {
 		server.start();
 		try {
 			var port = server.getAddress().getPort();
-			var cfg = new Config("testrest", "testrest-api", "example.test", PACKAGE, PREFIX, "test-api",
+			var cfg = new Config("testrest", "testrest-api", "example.test", PACKAGE, "test-api",
 				List.of(new Config.WikiEntry("EN", "http://127.0.0.1:"+port)),
 				new Config.RestConfig(List.of("default")));
 			var source = new RestModelBuilderTest.RestSource();
 			var model = new RestModelBuilder(cfg, source).build();
 			var loader = compile(cfg, model, tmp);
 
-			var siteClass = loader.loadClass(PACKAGE + ".MWSite");
+			var siteClass = loader.loadClass(PACKAGE + ".Site");
 			var site = Enum.valueOf((Class) siteClass, "EN");
-			var retryClass = loader.loadClass(PACKAGE + ".common.MWRetry");
+			var retryClass = loader.loadClass(PACKAGE + ".common.Retry");
 			var retry = retryClass.getField("DEFAULT").get(null);
-			var transportClass = loader.loadClass(PACKAGE + ".common.MWHttpTransport");
-			var retryStrategyClass = loader.loadClass(PACKAGE + ".common.MWRetryStrategy");
+			var transportClass = loader.loadClass(PACKAGE + ".common.HttpTransport");
+			var retryStrategyClass = loader.loadClass(PACKAGE + ".common.RetryStrategy");
 			var http = HttpClients.createDefault();
 			var transport = transportClass.getConstructor(siteClass, String.class, CloseableHttpClient.class,
 				boolean.class, retryStrategyClass).newInstance(site, "token", http, true, retry);
-			var executorClass = loader.loadClass(PACKAGE + ".rest.MWRestExecutor");
+			var executorClass = loader.loadClass(PACKAGE + ".rest.RestExecutor");
 			var executor = executorClass.getConstructor(transportClass).newInstance(transport);
-			var clientClass = loader.loadClass(PACKAGE + ".rest.MWRestClient");
+			var clientClass = loader.loadClass(PACKAGE + ".rest.RestClient");
 			var client = clientClass.getConstructor(executorClass).newInstance(executor);
-			var restActionClass = loader.loadClass(PACKAGE + ".rest.MWRestAction");
+			var restActionClass = loader.loadClass(PACKAGE + ".rest.RestAction");
 			var execute = clientClass.getMethod("execute", restActionClass);
 
-			var getClass = loader.loadClass(PACKAGE + ".rest.endpoints.core.MWGetPageByTitle");
+			var getClass = loader.loadClass(PACKAGE + ".rest.endpoints.core.GetPageByTitle");
+			var sharedTitleClass = loader.loadClass(PACKAGE + ".common.pageref.MWRef");
+			var mwTitleClass = loader.loadClass(PACKAGE + ".common.pageref.MWTitle");
+			var mwEarth = mwTitleClass.getMethod("of", String.class).invoke(null, "Earth");
 			var get = getClass.getMethod("create", String.class).invoke(null, "Earth");
+			assertNotNull(getClass.getMethod("create", sharedTitleClass));
+			assertNotNull(getClass.getMethod("create", sharedTitleClass).invoke(null, mwEarth));
 			getClass.getMethod("redirect", Boolean.class).invoke(get, true);
 			getClass.getMethod("acceptLanguage", String.class).invoke(get, "en");
 			var page = execute.invoke(client, get);
-			assertEquals("Earth", getClassOf(page).getMethod("getTitle").invoke(page));
+			assertEquals("Earth",
+				getClassOf(getClassOf(page).getMethod("getTitle").invoke(page)).getMethod("toFullTitle").invoke(
+					getClassOf(page).getMethod("getTitle").invoke(page)));
+			var pageId = getClassOf(page).getMethod("getId").invoke(page);
+			assertEquals(42, ((Number) getClassOf(pageId).getMethod("getId").invoke(pageId)).intValue());
 			assertEquals("hello", getClassOf(page).getMethod("getSource").invoke(page));
 			var getReq = requests.getLast();
 			assertEquals("GET", getReq.method());
@@ -97,21 +105,24 @@ class RestTemplateTest {
 			execute.invoke(client, encoded);
 			assertEquals("/w/rest.php/v1/page/A%2FB%20C", requests.getLast().rawPath());
 
-			var htmlClass = loader.loadClass(PACKAGE + ".rest.endpoints.core.MWGetPageByTitleHtml");
+			var htmlClass = loader.loadClass(PACKAGE + ".rest.endpoints.core.GetPageByTitleHtml");
 			var html = execute.invoke(client,
 				htmlClass.getMethod("create", String.class).invoke(null, "Earth"));
 			assertEquals("<h1>Earth</h1>", html);
 
-			var postClass = loader.loadClass(PACKAGE + ".rest.endpoints.core.MWPostPage");
+			var postClass = loader.loadClass(PACKAGE + ".rest.endpoints.core.PostPage");
 			var post = postClass.getMethod("create").invoke(null);
-			var reqClass = loader.loadClass(PACKAGE + ".rest.models.core.MWPostPageRequest");
+			var reqClass = loader.loadClass(PACKAGE + ".rest.models.core.PostPageRequest");
 			var req = reqClass.getConstructor().newInstance();
+			var newTitle = mwTitleClass.getMethod("of", String.class).invoke(null, "New Page");
 			reqClass.getMethod("setSource", String.class).invoke(req, "new source");
-			reqClass.getMethod("setTitle", String.class).invoke(req, "New Page");
+			reqClass.getMethod("setTitle", sharedTitleClass).invoke(req, newTitle);
 			reqClass.getMethod("setComment", String.class).invoke(req, "create");
 			postClass.getMethod("body", reqClass).invoke(post, req);
 			var created = execute.invoke(client, post);
-			assertEquals("New Page", getClassOf(created).getMethod("getTitle").invoke(created));
+			var createdTitle = getClassOf(created).getMethod("getTitle").invoke(created);
+			assertEquals("New Page",
+				getClassOf(createdTitle).getMethod("toFullTitle").invoke(createdTitle));
 			var postReq = requests.getLast();
 			assertEquals("POST", postReq.method());
 			assertEquals("/w/rest.php/v1/page", postReq.rawPath());
@@ -122,7 +133,7 @@ class RestTemplateTest {
 			var missing = getClass.getMethod("create", String.class).invoke(null, "Missing");
 			var ex = assertThrows(java.lang.reflect.InvocationTargetException.class,
 				() -> execute.invoke(client, missing));
-			assertEquals(PACKAGE + ".rest.MWRestException", ex.getCause().getClass().getName());
+			assertEquals(PACKAGE + ".rest.RestException", ex.getCause().getClass().getName());
 			var restExClass = ex.getCause().getClass();
 			assertEquals(404, restExClass.getMethod("getStatus").invoke(ex.getCause()));
 			assertEquals("rest-nonexistent-title", restExClass.getMethod("getErrorKey").invoke(ex.getCause()));
@@ -207,16 +218,16 @@ class RestTemplateTest {
 			}
 			throw new IllegalArgumentException("No REST fixture for " + url);
 		};
-		var cfg = new Config("testrest", "testrest-api", "example.test", PACKAGE, PREFIX, "test-api",
+		var cfg = new Config("testrest", "testrest-api", "example.test", PACKAGE, "test-api",
 			List.of(new Config.WikiEntry("EN", "https://example.test")),
 			new Config.RestConfig(List.of("default")));
 		var model = new RestModelBuilder(cfg, source).build();
 		var core = model.getModules().stream().filter(m -> m.getModuleId().equals("")).findFirst().orElseThrow();
 		var names = core.getModels().stream().map(RestModelClass::getName).toList();
-		assertTrue(names.contains(PREFIX + "License"), names.toString());
-		assertFalse(names.contains(PREFIX + "GetFirstResponseLicense"), names.toString());
+		assertTrue(names.contains("License"), names.toString());
+		assertFalse(names.contains("GetFirstResponseLicense"), names.toString());
 		var loader = compile(cfg, model, tmp);
-		assertNotNull(loader.loadClass(PACKAGE + ".rest.models.common." + PREFIX + "License"));
+		assertNotNull(loader.loadClass(PACKAGE + ".rest.models.common." + "License"));
 	}
 
 	private static Class<?> getClassOf(Object value) {
@@ -269,24 +280,24 @@ class RestTemplateTest {
 		var src = tmp.resolve("src");
 		var pkgRoot = src.resolve(PACKAGE.replace('.', '/'));
 		Files.createDirectories(pkgRoot);
-		write(pkgRoot.resolve(PREFIX + "Site.java"),
-			GenSite.template(cfg, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
 		var info = info(cfg);
-		write(pkgRoot.resolve("common/" + PREFIX + "NS.java"),
-			GenNS.template(info, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString());
-		write(pkgRoot.resolve("common/" + PREFIX + "Interwiki.java"),
-			GenInterwiki.template(info, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString());
-		write(pkgRoot.resolve("common/" + PREFIX + "UserGroup.java"),
-			GenUserGroup.template(info, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("Site.java"),
+			GenSite.template(cfg, info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("common/" + "NS.java"),
+			GenNS.template(info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("common/" + "Interwiki.java"),
+			GenInterwiki.template(info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("common/" + "UserGroup.java"),
+			GenUserGroup.template(info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
 
-		for(var template : ProjectWriter.RUNTIME_TEMPLATES) {
+		for(var template : ProjectWriter.runtimeTemplates()) {
 			if(!template.startsWith("runtime/common/") && !template.startsWith("runtime/rest/"))
 				continue;
 			var rel = template.substring("runtime/".length()).replace(".tpl", "");
 			var slash = rel.lastIndexOf('/');
-			var fileName = rel.substring(0, slash+1) + PREFIX + rel.substring(slash+1);
+			var fileName = rel.substring(0, slash+1) + rel.substring(slash+1);
 			write(pkgRoot.resolve(fileName),
-				ProjectWriter.substitute(readResource("/" + template), PACKAGE, PREFIX));
+				ProjectWriter.substitute(readResource("/" + template), PACKAGE));
 		}
 		for(var module : model.getModules()) {
 			var endpointDir = pkgRoot.resolve("rest/endpoints/" + module.getPackageSuffix().replace('.', '/'));
@@ -295,11 +306,11 @@ class RestTemplateTest {
 					? module.getPackageSuffix() : m.getPackageSuffix();
 				var modelDir = pkgRoot.resolve("rest/models/" + modelSuffix.replace('.', '/'));
 				write(modelDir.resolve(m.getName() + ".java"), ProjectWriter.formatJava(
-					GenRestModel.template(m, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString()));
+					GenRestModel.template(m, PACKAGE).render(StringBuilderOutput.FACTORY).toString()));
 			}
 			for(var op : module.getOperations())
 				write(endpointDir.resolve(op.getClassName() + ".java"), ProjectWriter.formatJava(
-					GenRestOperation.template(cfg, op, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString()));
+					GenRestOperation.template(cfg, op, PACKAGE).render(StringBuilderOutput.FACTORY).toString()));
 		}
 
 		var classes = tmp.resolve("classes");

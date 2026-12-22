@@ -507,13 +507,12 @@ public class RestModelBuilder {
 		var sb = new StringBuilder();
 		for(var token : tokens)
 			sb.append(token);
-		var prefix = cfg.classPrefix() == null ? "" : cfg.classPrefix();
 		var joined = sb.toString();
 		if(joined.isEmpty())
 			return null;
-		if(prefix.isEmpty() && !Character.isJavaIdentifierStart(joined.charAt(0)))
+		if(!Character.isJavaIdentifierStart(joined.charAt(0)))
 			joined = "X"+joined;
-		return prefix+joined;
+		return joined;
 	}
 
 	private static List<String> longestCommonPrefix(List<List<String>> lists) {
@@ -579,9 +578,6 @@ public class RestModelBuilder {
 	}
 
 	private String strippedName(String className) {
-		var prefix = cfg.classPrefix();
-		if(prefix != null && !prefix.isEmpty() && className.startsWith(prefix))
-			return className.substring(prefix.length());
 		return className;
 	}
 
@@ -801,6 +797,7 @@ public class RestModelBuilder {
 		private final Map<String, String> refToType = new HashMap<>();
 		private final Set<String> usedModelNames = new HashSet<>();
 		private final Set<String> usedOperationNames = new HashSet<>();
+		private boolean requestModel;
 
 		ModuleBuilder(String moduleId, String packageSuffix, String base, JsonNode spec, List<String> sites) {
 			this.moduleId = moduleId;
@@ -834,8 +831,8 @@ public class RestModelBuilder {
 		private RestOperation buildOperation(String path, String method, JsonNode opNode, JsonNode pathItem) {
 			var rawOpId = text(opNode, "operationId");
 			var operationId = RestNaming.operationId(rawOpId, method, path);
-			var className = uniqueOperationName(RestNaming.operationClassName(cfg.classPrefix(), operationId));
-			var opContext = RestNaming.operationClassName("", operationId);
+			var className = uniqueOperationName(RestNaming.operationClassName(operationId));
+			var opContext = RestNaming.operationClassName(operationId);
 			var usedParamNames = new LinkedHashSet<String>();
 			var paramNodes = new LinkedHashMap<String, JsonNode>();
 			addParameters(paramNodes, pathItem.path("parameters"));
@@ -914,7 +911,13 @@ public class RestModelBuilder {
 			var media = content.get(contentType);
 			var schema = media.path("schema");
 			if("application/json".equals(contentType)) {
-				var type = mapSchema(schema, opContext + "Request");
+				requestModel = true;
+				String type;
+				try {
+					type = mapSchema(schema, opContext + "Request");
+				} finally {
+					requestModel = false;
+				}
 				return new RestBody(RestBody.Kind.JSON, required, type, List.of());
 			}
 			var fields = new ArrayList<RestParameter>();
@@ -1065,7 +1068,7 @@ public class RestModelBuilder {
 					if(refToType.containsKey(ref))
 						return refToType.get(ref);
 					var refName = ref.substring("#/components/schemas/".length());
-					var className = uniqueModelName(RestNaming.modelClassName(cfg.classPrefix(), refName));
+					var className = uniqueModelName(RestNaming.modelClassName(refName));
 					var resolved = resolveSchema(rawSchema);
 					if(isObjectSchema(resolved)) {
 						refToType.put(ref, className);
@@ -1094,7 +1097,7 @@ public class RestModelBuilder {
 							return "Map<String, "+mapSchema(additional, contextName+"Value")+">";
 						return "Map<String, JsonNode>";
 					}
-					var className = uniqueModelName(RestNaming.modelClassName(cfg.classPrefix(), contextName));
+					var className = uniqueModelName(RestNaming.modelClassName(contextName));
 					generateObjectModel(className, schema);
 					return className;
 				}
@@ -1120,7 +1123,7 @@ public class RestModelBuilder {
 					return "String";
 				}
 				if(schema.has("properties")) {
-					var className = uniqueModelName(RestNaming.modelClassName(cfg.classPrefix(), contextName));
+					var className = uniqueModelName(RestNaming.modelClassName(contextName));
 					generateObjectModel(className, schema);
 					return className;
 				}
@@ -1166,13 +1169,42 @@ public class RestModelBuilder {
 				var rawName = entry.getKey();
 				var prop = resolveSchema(entry.getValue());
 				var javaName = uniqueName(RestNaming.javaName(rawName), usedFields);
-				var type = mapSchema(prop, className.substring(cfg.classPrefix().length())+RestNaming.pascal(javaName));
+				var type = mapSchema(prop, className+RestNaming.pascal(javaName));
+				type = pageRefType(className, rawName, type, collected);
 				var description = RestNaming.safeJavadoc(text(prop, "description"));
 				fields.add(new RestField(rawName, javaName, type,
 					collected.required().contains(rawName), description));
 			}
 			models.add(new RestModelClass(className, packageSuffix,
 				RestNaming.safeJavadoc(text(schema, "description")), List.copyOf(fields)));
+		}
+
+		private String pageRefType(String className, String rawName, String type,
+				CollectedObject collected) {
+			var normalizedClass = className.toLowerCase(Locale.ROOT);
+			var hasTitle = collected.properties().containsKey("title");
+			if(("title".equals(rawName) || "canonicaltitle".equals(rawName)
+					|| "canonical_title".equals(rawName) || "matchedTitle".equals(rawName)
+					|| "matched_title".equals(rawName)) && "String".equals(type)) {
+				if(!normalizedClass.endsWith("license"))
+					return requestModel ? "MWRef" : "PageTitle";
+			}
+			if("key".equals(rawName) && "String".equals(type)
+					&& hasTitle && !normalizedClass.endsWith("license"))
+				return requestModel ? "MWRef" : "PageTitle";
+			if(("id".equals(rawName) || "pageid".equals(rawName)
+					|| "pageId".equals(rawName) || "page_id".equals(rawName))
+					&& "Long".equals(type)) {
+				var pageModel = "pageid".equals(rawName) || "pageId".equals(rawName)
+					|| "page_id".equals(rawName)
+					|| (hasTitle && !normalizedClass.endsWith("license"));
+				if(pageModel)
+					return requestModel ? "MWRef" : "PageId";
+			}
+			if(("pageids".equals(rawName) || "pageIds".equals(rawName)
+					|| "page_ids".equals(rawName)) && "List<Long>".equals(type))
+				return requestModel ? "List<MWRef>" : "List<PageId>";
+			return type;
 		}
 
 		private String uniqueModelName(String base) {

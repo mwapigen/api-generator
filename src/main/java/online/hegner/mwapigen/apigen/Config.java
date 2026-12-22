@@ -16,19 +16,16 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * Generator configuration loaded from a YAML file.
  *
  * <p>Recognized YAML keys: {@code name}, {@code artifactId}, {@code groupId},
- * {@code package}, {@code classPrefix}, {@code repo} and {@code wikis}
+ * {@code package}, {@code repo} and {@code wikis}
  * (a list of {@code \{name, url\}} entries). All keys except {@code name},
  * {@code artifactId} and a non-empty {@code wikis} list are optional and fall
- * back to documented defaults. {@code classPrefix} (default: empty) is
- * prepended to every generated class name, so a prefix namespaces the whole
- * client vocabulary.
+ * back to documented defaults.
  */
 public record Config(
 	String name,
 	String artifactId,
 	String groupId,
 	String pkg,
-	String classPrefix,
 	String repo,
 	List<WikiEntry> wikis,
 	RestConfig rest
@@ -43,8 +40,8 @@ public record Config(
 
 	/** Backwards-compatible constructor for tests/callers without REST config. */
 	public Config(String name, String artifactId, String groupId, String pkg,
-			String classPrefix, String repo, List<WikiEntry> wikis) {
-		this(name, artifactId, groupId, pkg, classPrefix, repo, wikis, null);
+			String repo, List<WikiEntry> wikis) {
+		this(name, artifactId, groupId, pkg, repo, wikis, null);
 	}
 
 	/** generator version, injected from the filtered generator.properties resource */
@@ -67,9 +64,17 @@ public record Config(
 			this(name, url, DEFAULT_ACTION_PATH, DEFAULT_REST_DISCOVERY_PATH);
 		}
 
+		/** normalized base URL without a trailing slash */
+		public String baseURL() {
+			var b = url == null ? "" : url.strip();
+			while (b.endsWith("/") && b.length() > 1)
+				b = b.substring(0, b.length() - 1);
+			return b;
+		}
+
 		/** full Action API URL (base URL + actionPath) */
 		public String actionURL() {
-			return join(url, actionPath);
+			return join(baseURL(), actionPath);
 		}
 
 		/** REST base URL (base URL + restDiscoveryPath, e.g. .../w/rest.php) */
@@ -128,7 +133,6 @@ public record Config(
 			artifactId,
 			defaultString(text(tree, "groupId"), DEFAULT_GROUP_ID),
 			defaultString(text(tree, "package"), DEFAULT_GROUP_ID + "." + name),
-			defaultString(text(tree, "classPrefix"), ""),
 			defaultString(text(tree, "repo"), name + "-api"),
 			List.copyOf(wikis),
 			rest

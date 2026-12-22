@@ -5,7 +5,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>online.hegner.mwapigen</groupId>
 	<artifactId>api-generator</artifactId>
-	<version>0.1.0</version>
+	<version>0.2.0</version>
 	<packaging>jar</packaging>
 
 	<properties>
@@ -48,6 +48,11 @@
 			<groupId>info.picocli</groupId>
 			<artifactId>picocli</artifactId>
 			<version>4.7.7</version>
+		</dependency>
+		<dependency>
+			<groupId>io.github.classgraph</groupId>
+			<artifactId>classgraph</artifactId>
+			<version>4.8.195</version>
 		</dependency>
 		<dependency>
 			<groupId>com.fizzed</groupId>
@@ -102,6 +107,14 @@
 			<resource>
 				<directory>src/main/resources</directory>
 				<filtering>true</filtering>
+			</resource>
+			<resource>
+				<directory>${project.basedir}</directory>
+				<targetPath>templates</targetPath>
+				<filtering>false</filtering>
+				<includes>
+					<include>CHANGELOG.md</include>
+				</includes>
 			</resource>
 		</resources>
 		<plugins>

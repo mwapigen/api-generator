@@ -189,7 +189,7 @@ public class Generator {
 			if (perWiki.isEmpty())
 				continue;
 			applySpecialCases(cfg, path, perWiki);
-			var mod = APIModule.create(cfg.classPrefix(), perWiki, fetchSiteinfo(cfg));
+			var mod = APIModule.create(perWiki, fetchSiteinfo(cfg));
 			dropDegradedSubmoduleParameters(mod);
 			modules.put(path, mod);
 			for (var param : mod.getParameters()) {

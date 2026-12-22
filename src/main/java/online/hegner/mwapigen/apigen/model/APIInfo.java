@@ -175,6 +175,20 @@ public class APIInfo {
 		}
 	}
 
+	/** localized name of a namespace on one configured wiki */
+	public String getNamespaceLabel(int id, String wikiName) {
+		var wiki = new WikiName(wikiName);
+		for (var ns : namespaces) {
+			if(ns.getId() == id)
+				return ns.getLabel(wiki);
+		}
+		return switch(id) {
+			case 4 -> "Project";
+			case 5 -> "Project talk";
+			default -> "";
+		};
+	}
+
 	@Getter
 	public static class APIInterwiki implements Comparable<APIInterwiki> {
 
@@ -277,6 +291,13 @@ public class APIInfo {
 				altLabels.forEach((wiki, name) -> altPrefixes.put(wiki, name + ":"));
 				this.alternativePrefixes = altPrefixes;
 			}
+		}
+
+		/** localized label on one wiki, falling back to the canonical label */
+		public String getLabel(WikiName wiki) {
+			if(alternativeLabels != null && alternativeLabels.containsKey(wiki))
+				return alternativeLabels.get(wiki);
+			return label;
 		}
 
 		/** claims a switch label if nobody else took it yet */

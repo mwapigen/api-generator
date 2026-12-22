@@ -51,7 +51,6 @@ import tools.jackson.databind.json.JsonMapper;
 class ResponseTemplateTest {
 
 	private static final String PACKAGE = "testclient";
-	private static final String PREFIX = "MW";
 	private static final Path FIXTURES = Path.of("src/test/resources/responses");
 
 	private static ClassLoader loader;
@@ -69,44 +68,45 @@ class ResponseTemplateTest {
 
 		var cfg = config();
 		var info = info(cfg);
-		write(pkgRoot.resolve(PREFIX + "Site.java"),
-			GenSite.template(cfg, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
-		write(pkgRoot.resolve("common/" + PREFIX + "NS.java"),
-			GenNS.template(info, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString());
-		write(pkgRoot.resolve("common/" + PREFIX + "Interwiki.java"),
-			GenInterwiki.template(info, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString());
-		write(pkgRoot.resolve("common/" + PREFIX + "UserGroup.java"),
-			GenUserGroup.template(info, PACKAGE, PREFIX).render(StringBuilderOutput.FACTORY).toString());
-		write(pkgRoot.resolve("common/TestPageIdResolver.java"), """
-			package testclient.common;
+		write(pkgRoot.resolve("Site.java"),
+			GenSite.template(cfg, info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("common/" + "NS.java"),
+			GenNS.template(info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("common/" + "Interwiki.java"),
+			GenInterwiki.template(info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("common/" + "UserGroup.java"),
+			GenUserGroup.template(info, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
+		write(pkgRoot.resolve("common/pageref/TestPageIdResolver.java"), """
+			package testclient.common.pageref;
 
-			import testclient.MWSite;
+			import testclient.Site;
 
-			public class TestPageIdResolver implements MWPageIdResolver {
-				public MWSite site;
+			public class TestPageIdResolver implements PageIdResolver {
+				public Site site;
 				public int calls;
-				public Integer id = 4242;
+				public int id = 4242;
 				public int titleCalls;
-				public MWPageTitle title;
-				public MWPageCache pageCache = new MWPageCache();
+				public PageTitle title;
+				public PageCache pageCache = new PageCache();
 
 				@Override
-				public MWSite getSite() {
+				public Site getSite() {
 					return site;
 				}
 
 				@Override
-				public Integer resolvePageId(MWPageTitle title) {
+				public synchronized PageId resolvePageId(PageTitle title) {
 					var cached = pageCache.getPageId(title);
 					if(cached != null)
 						return cached;
 					calls++;
-					cache(title, id);
-					return id;
+					var pageId = PageRef.of(site, id);
+					cache(title, pageId);
+					return pageId;
 				}
 
 				@Override
-				public MWPageTitle resolveTitle(int pageid) {
+				public synchronized PageTitle resolveTitle(PageId pageid) {
 					var cached = pageCache.getTitle(pageid);
 					if(cached != null)
 						return cached;
@@ -117,7 +117,7 @@ class ResponseTemplateTest {
 				}
 
 				@Override
-				public void cache(MWPageTitle title, int id) {
+				public void cache(PageTitle title, PageId id) {
 					pageCache.put(title, id);
 				}
 			}
@@ -126,7 +126,7 @@ class ResponseTemplateTest {
 		// Runtime classes that do not depend on generated modules. ActionExecutor,
 		// ActionClient, MediaWikiClient, Module and TokenModule need the generated
 		// module graph and are covered by the acceptance compile instead.
-		for (var template : ProjectWriter.RUNTIME_TEMPLATES) {
+		for (var template : ProjectWriter.runtimeTemplates()) {
 			if (template.endsWith("ActionExecutor.java.tpl")
 				|| template.endsWith("ActionClient.java.tpl")
 				|| template.endsWith("MediaWikiClient.java.tpl")
@@ -136,9 +136,9 @@ class ResponseTemplateTest {
 				continue;
 			var rel = template.substring("runtime/".length()).replace(".tpl", "");
 			var slash = rel.lastIndexOf('/');
-			var fileName = rel.substring(0, slash + 1) + PREFIX + rel.substring(slash + 1);
+			var fileName = rel.substring(0, slash + 1) + rel.substring(slash + 1);
 			write(pkgRoot.resolve(fileName),
-				ProjectWriter.substitute(readResource("/" + template), PACKAGE, PREFIX));
+				ProjectWriter.substitute(readResource("/" + template), PACKAGE));
 		}
 
 		var classes = tmp.resolve("classes");
@@ -166,24 +166,23 @@ class ResponseTemplateTest {
 		loader = new URLClassLoader(new URL[] {classes.toUri().toURL()},
 			ResponseTemplateTest.class.getClassLoader());
 
-		var siteClass = loader.loadClass(PACKAGE + "." + PREFIX + "Site");
+		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
 		sitePF = Enum.valueOf((Class) siteClass, "PF");
 		siteSF = Enum.valueOf((Class) siteClass, "SF");
-		var resolverClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageIdResolver");
-		var resolverType = loader.loadClass(PACKAGE + ".common.TestPageIdResolver");
+		var resolverType = loader.loadClass(PACKAGE + ".common.pageref.TestPageIdResolver");
 		resolver = resolverType.getConstructor().newInstance();
 		setField(resolver, "site", sitePF);
 		resolverSF = resolverType.getConstructor().newInstance();
 		setField(resolverSF, "site", siteSF);
 		JSON = JsonMapper.builder()
 			.injectableValues(new InjectableValues.Std()
-				.addValue(resolverClass, resolver))
+				.addValue(siteClass, sitePF))
 			.build();
 	}
 
 	@Test
 	void queryPageInfoAndGenericViews() throws Exception {
-		var response = read("query-info.json", "MWQueryResponse");
+		var response = read("query-info.json", "QueryResponse");
 		var pages = list(response, "getPages");
 		assertEquals(1, pages.size());
 		var page = pages.getFirst();
@@ -212,12 +211,12 @@ class ResponseTemplateTest {
 
 	@Test
 	void queryPagePropsAndCategories() throws Exception {
-		var page = list(read("query-pageprops.json", "MWQueryResponse"), "getPages").getFirst();
+		var page = list(read("query-pageprops.json", "QueryResponse"), "getPages").getFirst();
 		@SuppressWarnings("unchecked")
 		var props = (Map<String, String>) call(page, "getPageprops");
 		assertEquals("Q937", props.get("wikibase_item"));
 
-		var categoryPage = list(read("query-categories.json", "MWQueryResponse"), "getPages").getFirst();
+		var categoryPage = list(read("query-categories.json", "QueryResponse"), "getPages").getFirst();
 		var categories = list(categoryPage, "getCategories");
 		assertEquals(2, categories.size());
 		assertEquals("Einstein, Albert", call(categories.getFirst(), "getSortkeyprefix"));
@@ -228,67 +227,137 @@ class ResponseTemplateTest {
 
 	@Test
 	void queryNormalizationRedirectsAndBadRevIds() throws Exception {
-		var response = read("query-normalized-redirects.json", "MWQueryResponse");
-		assertEquals("Main page", call(list(response, "getNormalized").getFirst(), "getTo"));
-		assertEquals("United States", call(list(response, "getRedirects").getFirst(), "getTo"));
+		var response = read("query-normalized-redirects.json", "QueryResponse");
+		assertEquals("Main page",
+			call(call(list(response, "getNormalized").getFirst(), "getTo"), "getName"));
+		assertEquals("United States",
+			call(call(list(response, "getRedirects").getFirst(), "getTo"), "getName"));
 		assertEquals("en", call(list(response, "getInterwiki").getFirst(), "getIw"));
+		assertEquals("en:Main Page",
+			call(call(list(response, "getInterwiki").getFirst(), "getTitle"), "toFullTitle"));
 		assertEquals(Boolean.TRUE, call(list(response, "getBadrevids").getFirst(), "getMissing"));
-		assertEquals(List.of("3434750", "15580374"), call(response, "getPageids"));
+		var pageids = list(response, "getPageids");
+		assertEquals(2, pageids.size());
+		assertEquals(3434750, ((Number) call(pageids.get(0), "getId")).intValue());
+		assertEquals(15580374, ((Number) call(pageids.get(1), "getId")).intValue());
 	}
 
 	@Test
 	void recentChangesAndLogEvents() throws Exception {
-		var response = read("query-recentchanges.json", "MWQueryResponse");
+		var response = read("query-recentchanges.json", "QueryResponse");
 		var changes = list(response, "getRecentchanges");
 		assertEquals(1293207381L, ((Number) call(changes.getFirst(), "getOldRevid")).longValue());
 		assertEquals(Boolean.FALSE, call(changes.getFirst(), "getIsNew"));
-		@SuppressWarnings("unchecked")
-		var logparams = (Map<String, JsonNode>) call(changes.get(1), "getLogparams");
-		assertEquals(57281649, logparams.get("userid").intValue());
+		var logparams = call(changes.get(1), "getLogparams");
+		assertEquals(57281649L, ((Number) call(logparams, "getUserid")).longValue());
 
-		var events = list(read("query-logevents.json", "MWQueryResponse"), "getLogevents");
-		@SuppressWarnings("unchecked")
-		var params = (Map<String, JsonNode>) call(events.getFirst(), "getParams");
-		assertEquals(57281649, params.get("userid").intValue());
+		var events = list(read("query-logevents.json", "QueryResponse"), "getLogevents");
+		var params = call(events.getFirst(), "getParams");
+		assertEquals(57281649L, ((Number) call(params, "getUserid")).longValue());
+		var moveClass = loader.loadClass(PACKAGE + ".action.responses.LogEvent");
+		var moveEvent = JSON.readValue("""
+			{"type":"move","action":"move","params":{
+				"target_ns":0,"target_title":"New_Page","suppressredirect":true,
+				"oldgroups":["user"],"newgroups":["user","autoconfirmed"]}}
+			""", moveClass);
+		var moveParams = call(moveEvent, "getParams");
+		assertEquals(0, ((Number) call(moveParams, "getTargetNs")).intValue());
+		assertEquals("New Page", call(call(moveParams, "getTargetTitle"), "getName"));
+		assertEquals(Boolean.TRUE, call(moveParams, "getSuppressredirect"));
+		assertEquals(List.of("user"), call(moveParams, "getOldgroups"));
+		assertEquals(List.of("user", "autoconfirmed"), call(moveParams, "getNewgroups"));
 		// pageid 0 means "no page"; it must not be mistaken for an id
-		assertEquals(Boolean.FALSE, call(call(events.getFirst(), "getPage"), "hasId"));
-		assertEquals(Boolean.TRUE, call(call(events.get(1), "getPage"), "hasId"));
+		var pageIdClass = loader.loadClass(PACKAGE + ".common.pageref.PageId");
+		assertFalse(pageIdClass.isInstance(call(events.getFirst(), "getPage")));
+		assertTrue(pageIdClass.isInstance(call(events.get(1), "getPage")));
+	}
+
+	@Test
+	void typicalLogEventsAreDeserialized() throws Exception {
+		var response = read("query-logevents-typical.json", "QueryResponse");
+		var events = list(response, "getLogevents");
+		assertEquals(2, events.size());
+		var pageIdClass = loader.loadClass(PACKAGE + ".common.pageref.PageId");
+
+		var first = events.getFirst();
+		assertEquals(100L, ((Number) call(first, "getLogid")).longValue());
+		assertNull(call(first, "getLogpage"));
+		assertEquals(4, ((Number) call(first, "getNs")).intValue());
+		assertEquals("test", call(first, "getType"));
+		assertEquals("test", call(first, "getAction"));
+		var firstPage = call(first, "getPage");
+		assertFalse(pageIdClass.isInstance(firstPage));
+		assertEquals("Project:ATIOT", call(firstPage, "toFullTitle"));
+		var firstParams = call(first, "getParams");
+		assertEquals(-1, ((JsonNode) call(firstParams,
+			new Class<?>[] {String.class}, "get", "other_ns")).intValue());
+		assertEquals("Special:Badtitle/ATIOT|invalid", ((JsonNode) call(firstParams,
+			new Class<?>[] {String.class}, "get", "other_title")).stringValue());
+		assertEquals(0, ((JsonNode) call(firstParams,
+			new Class<?>[] {String.class}, "get", "elsewhere_ns")).intValue());
+		assertEquals("acme:ATIOT", ((JsonNode) call(firstParams,
+			new Class<?>[] {String.class}, "get", "elsewhere_title")).stringValue());
+
+		var second = events.get(1);
+		assertEquals(101L, ((Number) call(second, "getLogid")).longValue());
+		assertNull(call(second, "getLogpage"));
+		assertEquals(0, ((Number) call(second, "getNs")).intValue());
+		assertEquals("move", call(second, "getType"));
+		assertEquals("move", call(second, "getAction"));
+		var secondPage = call(second, "getPage");
+		assertFalse(pageIdClass.isInstance(secondPage));
+		assertEquals("ATIOT Moved", call(secondPage, "toFullTitle"));
+		var secondParams = call(second, "getParams");
+		assertEquals(1, ((Number) call(secondParams, "getTargetNs")).intValue());
+		var targetTitle = call(secondParams, "getTargetTitle");
+		assertEquals("Talk:ATIOT Target", call(targetTitle, "toFullTitle"));
+		assertEquals(1, ((Number) call(call(targetTitle, "getNs"), "getId")).intValue());
+		assertEquals(Boolean.TRUE, call(secondParams, "getSuppressredirect"));
 	}
 
 	@Test
 	void queryPageResults() throws Exception {
-		var queryPage = call(read("query-querypage.json", "MWQueryResponse"), "getQuerypage");
+		var queryPage = call(read("query-querypage.json", "QueryResponse"), "getQuerypage");
 		assertEquals("Ancientpages", call(queryPage, "getName"));
 		assertEquals(Boolean.TRUE, call(queryPage, "getCached"));
 		var results = list(queryPage, "getResults");
 		assertEquals("1426564071", call(results.getFirst(), "getValue"));
 		assertNotNull(call(results.getFirst(), "getTimestamp"));
-		@SuppressWarnings("unchecked")
-		var database = (Map<String, JsonNode>) call(results.get(1), "getDatabaseResult");
-		assertEquals("redirect", database.get("qc_type").stringValue());
+		var database = call(results.get(1), "getDatabaseResult");
+		assertEquals("redirect", call(database, "getQcType"));
+		assertEquals(1, ((JsonNode) call(database,
+			new Class<?>[] {String.class}, "get", "custom_column")).intValue());
 	}
 
 	@Test
 	void revisionsAndImageInfo() throws Exception {
-		var revisions = list(list(read("query-revisions.json", "MWQueryResponse"), "getPages").getFirst(), "getRevisions");
+		var revisions = list(list(read("query-revisions.json", "QueryResponse"), "getPages").getFirst(), "getRevisions");
 		assertEquals(1383522990L, ((Number) call(revisions.getFirst(), "getRevid")).longValue());
 		@SuppressWarnings("unchecked")
 		var slots = (Map<String, Object>) call(revisions.getFirst(), "getSlots");
 		assertEquals("Hello", call(slots.get("main"), "getContent"));
 
-		var imageinfo = list(list(read("query-imageinfo.json", "MWQueryResponse"), "getPages").getFirst(), "getImageinfo");
+		var imageinfo = list(list(read("query-imageinfo.json", "QueryResponse"), "getPages").getFirst(), "getImageinfo");
 		assertEquals(300, ((Number) call(imageinfo.getFirst(), "getWidth")).intValue());
 		assertEquals("image/jpeg", call(imageinfo.getFirst(), "getMime"));
 		var metadata = list(imageinfo.getFirst(), "getMetadata");
 		assertEquals("ImageDescription", call(metadata.getFirst(), "getName"));
+		var extended = call(imageinfo.getFirst(), "getExtmetadata");
+		var license = call(extended, "getLicenseShortName");
+		assertEquals("CC0", call(call(license, "getValue"), "stringValue"));
+		assertEquals("commons", call(license, "getSource"));
 		@SuppressWarnings("unchecked")
-		var extended = (Map<String, JsonNode>) call(imageinfo.getFirst(), "getExtmetadata");
-		assertEquals("CC0", extended.get("LicenseShortName").path("value").stringValue());
+		var thumburls = (Map<Integer, Object>) call(imageinfo.getFirst(), "getThumburls");
+		var thumb = thumburls.get(320);
+		assertNotNull(thumb);
+		assertEquals("https://upload.wikimedia.org/wikipedia/en/thumb/a/a9/Example.jpg/320px-Example.jpg",
+			call(thumb, "getUrl"));
+		assertEquals(320, ((Number) call(thumb, "getWidth")).intValue());
 	}
 
 	@Test
 	void parseResponseFields() throws Exception {
-		var response = read("parse.json", "MWParseResponse");
+		var response = read("parse.json", "ParseResponse");
 		assertEquals(1391248899L, ((Number) call(response, "getRevid")).longValue());
 		assertEquals("Albert Einstein", call(call(response, "getPage"), "getTitle") == null ? null
 			: call(call(call(response, "getPage"), "getTitle"), "getName"));
@@ -296,23 +365,33 @@ class ResponseTemplateTest {
 		var properties = (Map<String, String>) call(response, "getProperties");
 		assertEquals("Q937", properties.get("wikibase_item"));
 		var categories = list(response, "getCategories");
-		assertEquals("Good articles", call(categories.get(1), "getCategory"));
+		assertEquals("Good articles", call(call(categories.get(1), "getCategory"), "getName"));
 		assertEquals(Boolean.TRUE, call(categories.get(1), "getHidden"));
 		assertEquals(Boolean.FALSE, call(list(response, "getLinks").get(1), "getExists"));
 		assertEquals("Life", call(list(response, "getSections").getFirst(), "getLine"));
 		assertEquals("Albert Einstein", call(response, "getDisplaytitle"));
 		assertEquals("de", call(list(response, "getLanglinks").getFirst(), "getLang"));
+		assertEquals("Albert Einstein",
+			call(call(list(response, "getLanglinks").getFirst(), "getTitle"), "getName"));
+		assertEquals("wikt:Einstein",
+			call(call(list(response, "getIwlinks").getFirst(), "getTitle"), "toFullTitle"));
+		var jsconfigvars = call(response, "getJsconfigvars");
+		assertEquals("Albert_Einstein", call(jsconfigvars, "getWgPageName"));
+		assertEquals("Albert Einstein", call(jsconfigvars, "getWgTitle"));
+		assertEquals(736L, ((Number) call(jsconfigvars, "getWgArticleId")).longValue());
+		assertEquals(Boolean.TRUE, call(jsconfigvars, "getWgIsArticle"));
+		assertEquals(List.of("1879 births"), call(jsconfigvars, "getWgCategories"));
 	}
 
 	@Test
 	void editResponses() throws Exception {
-		var edited = read("edit-success.json", "MWEditResponse");
+		var edited = read("edit-success.json", "EditResponse");
 		assertEquals("Success", call(call(edited, "getResult"), "name"));
 		assertEquals(2L, ((Number) call(edited, "getNewrevid")).longValue());
 		assertEquals(Boolean.FALSE, call(edited, "getIsNew"));
 		call(edited, "validate");
 
-		var unchanged = read("edit-nochange.json", "MWEditResponse");
+		var unchanged = read("edit-nochange.json", "EditResponse");
 		assertNull(call(unchanged, "getOldrevid"));
 		assertNull(call(unchanged, "getNewrevid"));
 		assertEquals(Boolean.TRUE, call(unchanged, "getNochange"));
@@ -321,29 +400,68 @@ class ResponseTemplateTest {
 
 	@Test
 	void deleteUploadAndUserrightsResponses() throws Exception {
-		var deleted = read("delete.json", "MWDeleteResponse");
-		assertEquals("Test page", call(call(call(deleted, "getPage"), "getTitle"), "getName"));
+		var deleted = read("delete.json", "DeleteResponse");
+		assertEquals("Test page", call(call(deleted, "getPage"), "getName"));
 		assertEquals(12345L, ((Number) call(deleted, "getLogid")).longValue());
 
-		var uploaded = read("upload-success.json", "MWUploadResponse");
+		var uploaded = read("upload-success.json", "UploadResponse");
 		assertEquals("Success", call(call(uploaded, "getResult"), "name"));
 		assertEquals("abc123", call(uploaded, "getFilekey"));
+		assertEquals("Example.jpg", call(call(uploaded, "getFilename"), "getName"));
 		assertEquals(300, ((Number) call(call(uploaded, "getImageinfo"), "getWidth")).intValue());
+		assertEquals("File:Example.jpg",
+			call(call(call(uploaded, "getImageinfo"), "getCanonicaltitle"), "toFullTitle"));
 
-		var warning = read("upload-warning.json", "MWUploadResponse");
+		var warning = read("upload-warning.json", "UploadResponse");
 		assertEquals("Warning", call(call(warning, "getResult"), "name"));
-		@SuppressWarnings("unchecked")
-		var warnings = (Map<String, JsonNode>) call(warning, "getWarnings");
-		assertEquals("Example.jpg", warnings.get("exists").stringValue());
+		var warnings = call(warning, "getWarnings");
+		assertEquals("Example.jpg", call(call(warnings, "getExists"), "getName"));
+		var duplicates = (List<Object>) call(warnings, "getDuplicate");
+		assertEquals(2, duplicates.size());
+		assertEquals("A.jpg", call(duplicates.get(0), "getName"));
+		assertEquals("B.jpg", call(duplicates.get(1), "getName"));
 
-		var rights = read("userrights.json", "MWUserrightsResponse");
+		var rights = read("userrights.json", "UserrightsResponse");
 		assertEquals(List.of("sysop"), call(rights, "getAdded"));
 		assertEquals(List.of("bot"), call(rights, "getRemoved"));
 	}
 
 	@Test
+	void anyJsonAllocatesUnknownFieldsLazilyAndExposesUnmodifiableMap() throws Exception {
+		var editClass = loader.loadClass(PACKAGE + ".action.responses.EditResponse");
+		var clean = JSON.treeToValue(JSON.readTree(Files.readString(FIXTURES.resolve("edit-success.json"))), editClass);
+		assertTrue(((Map<?, ?>) call(clean, "getJsonFields")).isEmpty());
+		var anyJsonClass = loader.loadClass(PACKAGE + ".common.AnyJson");
+		var jsonFields = anyJsonClass.getDeclaredField("jsonFields");
+		jsonFields.setAccessible(true);
+		assertNull(jsonFields.get(clean), "no map should be allocated without unknown fields");
+		assertThrows(UnsupportedOperationException.class,
+			() -> ((Map<String, Object>) call(clean, "getJsonFields")).put("x", null));
+
+		var node = JSON.readTree(Files.readString(FIXTURES.resolve("edit-success.json")));
+		((tools.jackson.databind.node.ObjectNode) node).putObject("extra").put("value", 1);
+		var withUnknown = JSON.treeToValue(node, editClass);
+		assertNotNull(jsonFields.get(withUnknown));
+		var fields = (Map<String, JsonNode>) call(withUnknown, "getJsonFields");
+		assertEquals(1, fields.get("extra").get("value").intValue());
+		assertThrows(UnsupportedOperationException.class, () -> fields.put("other", null));
+		@SuppressWarnings("unchecked")
+		var extra = (Map<String, Integer>) call(withUnknown,
+			new Class<?>[] {String.class, TypeReference.class}, "get", "extra",
+			new TypeReference<Map<String, Integer>>() {});
+		assertEquals(1, extra.get("value").intValue());
+
+		// removing the last unknown field returns to the lazy null state
+		var setter = anyJsonClass.getDeclaredMethod("setJsonField", String.class, JsonNode.class);
+		setter.setAccessible(true);
+		setter.invoke(withUnknown, "extra", null);
+		assertNull(jsonFields.get(withUnknown));
+		assertTrue(((Map<?, ?>) call(withUnknown, "getJsonFields")).isEmpty());
+	}
+
+	@Test
 	void wrappedEnvelope() throws Exception {
-		var wrapped = read("wrapped.json", "MWWrappedResponse");
+		var wrapped = read("wrapped.json", "WrappedResponse");
 		assertEquals(Boolean.TRUE, call(wrapped, "getBatchcomplete"));
 		@SuppressWarnings("unchecked")
 		var continued = (Map<String, String>) call(wrapped, "getContinueMap");
@@ -362,7 +480,7 @@ class ResponseTemplateTest {
 
 	@Test
 	void jsonMergeCombinesBatchesWithoutDuplicatingPages() throws Exception {
-		var merge = loader.loadClass(PACKAGE + ".action.common." + PREFIX + "JsonMerge");
+		var merge = loader.loadClass(PACKAGE + ".action.common." + "JsonMerge");
 		var first = JSON.readTree(Files.readString(FIXTURES.resolve("merge-batch1.json")));
 		var second = JSON.readTree(Files.readString(FIXTURES.resolve("merge-batch2.json")));
 		var merged = (JsonNode) merge.getMethod("merge", JsonNode.class, JsonNode.class)
@@ -376,29 +494,37 @@ class ResponseTemplateTest {
 	@Test
 	void generatedModuleCarriesTypedResponseAndDocumentationLinks() throws Exception {
 		var cfg = new Config("testwiki", "testwiki-api", "online.hegner.mwapigen",
-			PACKAGE, PREFIX, "testwiki-api",
+			PACKAGE, "testwiki-api",
 			List.of(new Config.WikiEntry("PF", "https://pathfinderwiki.com"),
 				new Config.WikiEntry("SF", "https://starfinderwiki.com")));
 		var modules = new Generator(new GeneratorTest.FixtureSource()).fetchModules(cfg);
 
 		var query = modules.get("query");
-		assertEquals(PREFIX + "QueryResponse", query.getResponseClass());
+		assertEquals("QueryResponse", query.getResponseClass());
 		var querySource = ProjectWriter.formatJava(
 			GenModule.template(cfg, query, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
-		assertTrue(querySource.contains(PREFIX + "ResponseAction<" + PREFIX + "QueryResponse>"),
+		assertTrue(querySource.contains("Module<QueryResponse>"),
 			querySource);
-		assertTrue(querySource.contains("import " + PACKAGE + ".action.parameters." + PREFIX
-			+ "MainAction." + PREFIX + "ResponseAction;"), querySource);
+		assertTrue(querySource.contains("MainActionModule<QueryResponse>"),
+			querySource);
+		assertTrue(querySource.contains("public Class<QueryResponse> responseType()"),
+			querySource);
+		assertFalse(querySource.contains("ResponseAction"), querySource);
 		assertTrue(querySource.contains("API documentation"), "help URL in generator docs");
 		assertTrue(querySource.contains("includes/Api/ApiQuery.php"), "PHP source link");
+		assertTrue(querySource.contains("MWRef"), "requests accept MWRef");
+		assertFalse(querySource.contains("import " + PACKAGE + ".common.pageref.PageRef;"),
+			"requests must not be limited to PageRef");
 
 		var action = modules.get("main").getParameters().stream()
 			.filter(p -> p.getRawName().equals("action"))
 			.findFirst().orElseThrow();
 		var actionSource = ProjectWriter.formatJava(
 			GenParam.template(cfg, action, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
-		assertTrue(actionSource.contains(PREFIX + "ResponseAction<T extends " + PREFIX + "ApiResponse>"),
+		assertTrue(actionSource.contains("MainActionModule<RESPONSE extends ApiResponse>"),
 			actionSource);
+		assertTrue(actionSource.contains("extends Module<RESPONSE>"), actionSource);
+		assertFalse(actionSource.contains("ResponseAction"), actionSource);
 	}
 
 	@Test
@@ -418,63 +544,84 @@ class ResponseTemplateTest {
 		assertTrue(client.contains("CloseableHttpClient client, boolean closeClient)"));
 		assertTrue(client.contains("public void close()"));
 
-		var pageRef = readResource("/runtime/common/PageRef.java.tpl");
-		assertTrue(pageRef.contains("public int getId()"));
-		assertTrue(pageRef.contains("public @Nullable {{PREFIX}}PageTitle getTitle()"));
-		assertFalse(pageRef.contains("public synchronized int getId()"));
-		assertFalse(pageRef.contains("public synchronized {{PREFIX}}PageTitle getTitle()"));
-		assertTrue(pageRef.contains("synchronized(resolveLock)"));
-		assertTrue(executor.contains("public synchronized @Nullable Integer resolvePageId("));
-		assertTrue(executor.contains("public synchronized @Nullable {{PREFIX}}PageTitle resolveTitle("));
+		var pageRef = readResource("/runtime/common/pageref/PageRef.java.tpl");
+		assertTrue(pageRef.contains("public sealed interface PageRef"));
+		assertTrue(pageRef.contains("extends MWRef"));
+		assertTrue(pageRef.contains("permits PageId, PageTitle"));
+		assertTrue(pageRef.contains("Site getSite()"));
+		var mwTitle = readResource("/runtime/common/pageref/MWTitle.java.tpl");
+		assertTrue(mwTitle.contains("public sealed interface MWTitle extends MWRef, Comparable<MWTitle>"));
+		assertTrue(mwTitle.contains("permits MWTitleImpl, PageTitle"));
+		var mwTitleImpl = readResource("/runtime/common/pageref/MWTitleImpl.java.tpl");
+		assertTrue(mwTitleImpl.contains("public final class MWTitleImpl implements MWTitle"));
+		var shared = readResource("/runtime/common/pageref/MWRef.java.tpl");
+		assertTrue(shared.contains("MWTitle toMWTitle(PageIdResolver client)"));
+		assertTrue(executor.contains("public synchronized @Nullable PageId resolvePageId("));
+		assertTrue(executor.contains("public synchronized @Nullable PageTitle resolveTitle("));
 
-		var resolver = readResource("/runtime/common/PageIdResolver.java.tpl");
+		var resolver = readResource("/runtime/common/pageref/PageIdResolver.java.tpl");
 		for (var signature : List.of(
-			"public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable Integer pageid, @Nullable String title)",
-			"public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable Integer pageid, @Nullable {{PREFIX}}PageTitle title)",
-			"public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable String title)",
-			"public default @Nullable {{PREFIX}}PageRef createPageRef(int pageid)",
-			"public default @Nullable {{PREFIX}}PageRef createPageRef(@Nullable {{PREFIX}}PageTitle title)",
-			"public default @Nullable {{PREFIX}}PageRef createPageRef({{PREFIX}}NS ns, @Nullable String name)"))
+			"public @Nullable PageId resolvePageId(@Nullable PageTitle title)",
+			"public @Nullable PageTitle resolveTitle(@Nullable PageId pageid)",
+			"public void cache(PageTitle title, PageId id)"))
 			assertTrue(resolver.contains(signature), "missing " + signature);
 	}
 
 	@Test
 	void pageRefStatesSerializationAndIdentity() throws Exception {
-		var pageRefClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageRef");
-		var siteClass = loader.loadClass(PACKAGE + "." + PREFIX + "Site");
-		var resolverClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageIdResolver");
-		var of = pageRefClass.getMethod("of", resolverClass, int.class, String.class);
-		var ofId = pageRefClass.getMethod("of", resolverClass, int.class);
-		var ofTitle = pageRefClass.getMethod("of", resolverClass, String.class);
-		var create = resolverClass.getMethod("createPageRef", Integer.class, String.class);
+		var pageRefClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRef");
+		var pageIdClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageId");
+		var pageTitleClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageTitle");
+		var pageRefFullClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRefFull");
+		var mwTitleClass = loader.loadClass(PACKAGE + ".common.pageref." + "MWTitle");
+		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
+		var resolverClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageIdResolver");
+		var ofBoth = pageRefClass.getMethod("of", siteClass, int.class, String.class);
+		var ofId = pageRefClass.getMethod("of", siteClass, int.class);
+		var ofTitle = pageRefClass.getMethod("of", siteClass, String.class);
+		var create = pageRefClass.getMethod("create", siteClass, Integer.class, mwTitleClass);
+		var createTitle = pageRefClass.getMethod("create", siteClass, Integer.class, pageTitleClass);
 
 		setField(resolver, "id", 123);
-		var both = of.invoke(null, resolver, 123, "Foo");
-		var idOnly = create.invoke(resolver, 123, null);
-		var titleOnly = ofTitle.invoke(null, resolver, "Bar");
+		var both = ofBoth.invoke(null, sitePF, 123, "Foo");
+		var idOnly = ofId.invoke(null, sitePF, 123);
+		var titleOnly = ofTitle.invoke(null, sitePF, "Bar");
+		assertTrue(pageRefFullClass.isInstance(both));
+		assertTrue(pageIdClass.isInstance(idOnly));
+		assertTrue(pageTitleClass.isInstance(titleOnly));
+		assertEquals(sitePF, call(titleOnly, "getSite"));
+		assertTrue(mwTitleClass.isInstance(call(titleOnly, "getTitle")));
+		assertNull(create.invoke(null, sitePF, null, null));
 
 		var invalid = assertThrows(java.lang.reflect.InvocationTargetException.class,
-			() -> of.invoke(null, resolver, 0, ""));
+			() -> ofBoth.invoke(null, sitePF, 0, ""));
 		assertInstanceOf(IllegalArgumentException.class, invalid.getCause());
 		invalid = assertThrows(java.lang.reflect.InvocationTargetException.class,
-			() -> ofId.invoke(null, resolver, -1));
+			() -> ofId.invoke(null, sitePF, -1));
 		assertInstanceOf(IllegalArgumentException.class, invalid.getCause());
 		invalid = assertThrows(java.lang.reflect.InvocationTargetException.class,
-			() -> ofTitle.invoke(null, resolver, "   "));
+			() -> ofTitle.invoke(null, sitePF, "   "));
 		assertInstanceOf(IllegalArgumentException.class, invalid.getCause());
+		assertNull(create.invoke(null, sitePF, 0, null));
 
-		assertEquals(123, ((Number) call(both, "getPageid")).intValue());
-		assertEquals("Foo", call(call(both, "getTitle"), "toFullTitle"));
-		assertNull(call(idOnly, "getKnownTitle"));
-		assertEquals("Foo", call(call(idOnly, "getTitle"), "toFullTitle"));
-		assertEquals(123, ((Number) call(idOnly, "getPageid")).intValue());
-		assertNull(call(titleOnly, "getPageid"));
-		assertEquals("Bar", call(call(titleOnly, "getTitle"), "toFullTitle"));
+		assertEquals(123, ((Number) call(both, "getId")).intValue());
+		assertEquals(sitePF, call(both, "getSite"));
+		assertEquals("Foo", call(both, "toFullTitle"));
+		assertTrue(mwTitleClass.isInstance(call(both, "getTitle")));
+		assertFalse(pageTitleClass.isInstance(idOnly));
+		assertEquals(123, ((Number) call(idOnly, "getId")).intValue());
+		assertEquals(sitePF, call(idOnly, "getSite"));
+		assertFalse(pageIdClass.isInstance(titleOnly));
+		assertEquals("Bar", call(titleOnly, "toFullTitle"));
 
-		// resolver.createPageRef(...) still accepts nullable parts
-		assertEquals(both, create.invoke(resolver, 123, "Foo"));
-		assertEquals(idOnly, create.invoke(resolver, 123, null));
-		assertEquals(titleOnly, create.invoke(resolver, null, "Bar"));
+		// the shared super interface exposes toMWTitle on both sides
+		var sharedClass = loader.loadClass(PACKAGE + ".common.pageref." + "MWRef");
+		assertTrue(sharedClass.isAssignableFrom(pageRefClass));
+		assertTrue(sharedClass.isAssignableFrom(mwTitleClass));
+		var titleMW = call(titleOnly, new Class<?>[] {resolverClass}, "toMWTitle", resolver);
+		assertEquals("Bar", call(titleMW, "toFullTitle"));
+		var bothMW = call(both, new Class<?>[] {resolverClass}, "toMWTitle", resolver);
+		assertEquals("Foo", call(bothMW, "toFullTitle"));
 
 		// serialization emits only the fields that are actually present
 		var bothNode = JSON.readTree(JSON.writeValueAsString(both));
@@ -482,115 +629,132 @@ class ResponseTemplateTest {
 		assertEquals("Foo", bothNode.get("title").stringValue());
 		assertFalse(bothNode.has("id"));
 		assertFalse(bothNode.has("site"));
-		var titleOnlyForSerialization = create.invoke(resolver, null, "Serialization Title");
-		var titleNode = JSON.readTree(JSON.writeValueAsString(titleOnlyForSerialization));
-		assertFalse(titleNode.has("pageid"));
-		assertEquals("Serialization Title", titleNode.get("title").stringValue());
+		var idNode = JSON.readTree(JSON.writeValueAsString(idOnly));
+		assertEquals(123, idNode.get("pageid").intValue());
+		assertFalse(idNode.has("title"));
+		var titleOnlyForSerialization = create.invoke(null, sitePF, null, call(titleOnly, "getTitle"));
+		assertEquals("Bar", JSON.treeToValue(JSON.readTree(JSON.writeValueAsString(titleOnlyForSerialization)), String.class));
 
 		// deserialization gets site/resolver injected
 		var deserializedBoth = JSON.readValue("{\"pageid\":123,\"title\":\"Foo\"}", pageRefClass);
-		assertEquals(123, ((Number) call(deserializedBoth, "getPageid")).intValue());
+		assertEquals(123, ((Number) call(deserializedBoth, "getId")).intValue());
 		assertEquals(sitePF, call(deserializedBoth, "getSite"));
-		assertEquals("Foo", call(call(deserializedBoth, "getTitle"), "toFullTitle"));
+		assertEquals("Foo", call(deserializedBoth, "toFullTitle"));
 		var deserializedIdOnly = JSON.readValue("{\"pageid\":123}", pageRefClass);
-		assertNull(call(deserializedIdOnly, "getKnownTitle"));
-		assertEquals("Foo", call(call(deserializedIdOnly, "getTitle"), "toFullTitle"));
+		assertFalse(pageTitleClass.isInstance(deserializedIdOnly));
+		assertEquals(sitePF, call(deserializedIdOnly, "getSite"));
 		var deserializedTitleOnly = JSON.readValue("{\"title\":\"Foo\"}", pageRefClass);
-		assertNull(call(deserializedTitleOnly, "getPageid"));
+		assertFalse(pageIdClass.isInstance(deserializedTitleOnly));
+		assertEquals(sitePF, call(deserializedTitleOnly, "getSite"));
+		assertEquals("Foo", call(deserializedTitleOnly, "toFullTitle"));
 		assertNull(JSON.readValue("{}", pageRefClass));
+		var deserializedFull = JSON.readValue("{\"pageid\":123,\"title\":\"Foo\"}", pageRefFullClass);
+		assertEquals(123, ((Number) call(deserializedFull, "getId")).intValue());
+		assertEquals("Foo", call(deserializedFull, "toFullTitle"));
+		var deserializedPageId = JSON.readValue("{\"pageid\":123}", pageIdClass);
+		assertEquals(123, ((Number) call(deserializedPageId, "getId")).intValue());
+		assertEquals(sitePF, call(deserializedPageId, "getSite"));
+		var deserializedTitle = JSON.readValue("\"Category:Foo\"", pageTitleClass);
+		assertEquals(sitePF, call(deserializedTitle, "getSite"));
+		assertEquals("Foo", call(deserializedTitle, "getName"));
+		assertEquals(14, ((Number) call(call(deserializedTitle, "getNs"), "getId")).intValue());
 
-		// identity is site + id; a title-only reference resolves and caches
-		var resolvedTitleOnly = ofTitle.invoke(null, resolver, "Resolve Me");
+		// identity is site + id; a title-only reference resolves and caches on the site
+		var resolvedTitleOnly = ofTitle.invoke(null, sitePF, "Resolve Me");
 		setField(resolver, "id", 123);
 		setField(resolver, "calls", 0);
-		assertEquals(123, ((Number) call(resolvedTitleOnly, "getId")).intValue());
+		var fullFromTitle = call(resolvedTitleOnly, new Class<?>[] {resolverClass}, "toFull", resolver);
+		assertNotNull(fullFromTitle);
+		assertEquals(123, ((Number) call(fullFromTitle, "getId")).intValue());
 		assertEquals(1, ((Number) getField(resolver, "calls")).intValue());
-		var cachedTitleOnly = ofTitle.invoke(null, resolver, "Resolve Me");
-		assertEquals(123, ((Number) call(cachedTitleOnly, "getId")).intValue());
+		var cachedTitleOnly = ofTitle.invoke(null, sitePF, "Resolve Me");
+		var cachedFull = call(cachedTitleOnly, new Class<?>[] {resolverClass}, "toFull", resolver);
+		assertEquals(123, ((Number) call(cachedFull, "getId")).intValue());
 		assertEquals(1, ((Number) getField(resolver, "calls")).intValue());
 
-		assertEquals(both, resolvedTitleOnly);
-		assertEquals(both.hashCode(), resolvedTitleOnly.hashCode());
-		assertEquals(0, ((Comparable) both).compareTo(resolvedTitleOnly));
+		assertEquals(both, fullFromTitle);
+		assertEquals(both.hashCode(), fullFromTitle.hashCode());
 		assertEquals(both, idOnly);
-		var otherId = of.invoke(null, resolver, 124, "Foo");
+		var otherId = ofBoth.invoke(null, sitePF, 124, "Foo");
 		assertNotEquals(both, otherId);
-		assertTrue(((Comparable) both).compareTo(otherId) < 0);
-		var otherSite = of.invoke(null, resolverSF, 123, "Foo");
+		var otherSite = ofBoth.invoke(null, siteSF, 123, "Foo");
 		assertNotEquals(both, otherSite);
-		assertTrue(((Comparable) both).compareTo(otherSite) < 0);
-		assertTrue(((Comparable) otherSite).compareTo(both) > 0);
+		assertFalse(Comparable.class.isAssignableFrom(pageRefClass));
+		assertNotEquals(titleOnly, ofTitle.invoke(null, siteSF, "Bar"));
 
 		// title resolution from an id, cached on the site
-		var titleClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageTitle");
-		var titleOf = titleClass.getMethod("of", String.class);
-		var resolvedTitle = titleOf.invoke(null, "Resolved From Id");
+		var titleOf = pageRefClass.getMethod("of", siteClass, String.class);
+		var resolvedTitle = titleOf.invoke(null, sitePF, "Resolved From Id");
 		setField(resolver, "title", resolvedTitle);
 		setField(resolver, "titleCalls", 0);
-		var idOnlyForTitle = ofId.invoke(null, resolver, 777);
-		assertNull(call(idOnlyForTitle, "getKnownTitle"));
-		assertEquals("Resolved From Id", call(call(idOnlyForTitle, "getTitle"), "toFullTitle"));
+		var idOnlyForTitle = ofId.invoke(null, sitePF, 777);
+		assertFalse(pageTitleClass.isInstance(idOnlyForTitle));
+		var fullFromId = call(idOnlyForTitle, new Class<?>[] {resolverClass}, "toFull", resolver);
+		assertNotNull(fullFromId);
+		assertEquals("Resolved From Id", call(fullFromId, "toFullTitle"));
 		assertEquals(1, ((Number) getField(resolver, "titleCalls")).intValue());
-		assertEquals("Resolved From Id", call(call(idOnlyForTitle, "getKnownTitle"), "toFullTitle"));
-		var cachedIdForTitle = ofId.invoke(null, resolver, 777);
-		assertEquals("Resolved From Id", call(call(cachedIdForTitle, "getTitle"), "toFullTitle"));
+		var cachedIdForTitle = ofId.invoke(null, sitePF, 777);
+		var cachedFullFromId = call(cachedIdForTitle, new Class<?>[] {resolverClass}, "toFull", resolver);
+		assertEquals("Resolved From Id", call(cachedFullFromId, "toFullTitle"));
 		assertEquals(1, ((Number) getField(resolver, "titleCalls")).intValue());
+		var idMW = call(idOnlyForTitle, new Class<?>[] {resolverClass}, "toMWTitle", resolver);
+		assertEquals("Resolved From Id", call(idMW, "toFullTitle"));
 
-		// serialization only includes a title once it is actually known
-		var idOnlyForSerialization = ofId.invoke(null, resolver, 888);
+		// serialization only includes a title once the reference is full
+		var idOnlyForSerialization = ofId.invoke(null, sitePF, 888);
 		var beforeResolve = JSON.readTree(JSON.writeValueAsString(idOnlyForSerialization));
 		assertFalse(beforeResolve.has("title"));
 		assertEquals(888, beforeResolve.get("pageid").intValue());
-		call(idOnlyForSerialization, "getTitle");
-		var afterResolve = JSON.readTree(JSON.writeValueAsString(idOnlyForSerialization));
+		var fullForSerialization = call(idOnlyForSerialization,
+			new Class<?>[] {resolverClass}, "toFull", resolver);
+		var afterResolve = JSON.readTree(JSON.writeValueAsString(fullForSerialization));
 		assertEquals("Resolved From Id", afterResolve.get("title").stringValue());
 	}
 
 	@Test
 	void pageRefResolutionIsThreadSafe() throws Exception {
-		var pageRefClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageRef");
-		var resolverClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageIdResolver");
-		var ofTitle = pageRefClass.getMethod("of", resolverClass, String.class);
-		var ofId = pageRefClass.getMethod("of", resolverClass, int.class);
+		var pageRefClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRef");
+		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
+		var resolverClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageIdResolver");
+		var ofTitle = pageRefClass.getMethod("of", siteClass, String.class);
+		var ofId = pageRefClass.getMethod("of", siteClass, int.class);
 
 		setField(resolver, "id", 555);
 		setField(resolver, "calls", 0);
-		var titleOnly = ofTitle.invoke(null, resolver, "Concurrent Title");
+		var titleOnly = ofTitle.invoke(null, sitePF, "Concurrent Title");
 		var pool = Executors.newFixedThreadPool(8);
 		try {
 			var start = new CountDownLatch(1);
-			var futures = new ArrayList<Future<Integer>>();
+			var futures = new ArrayList<Future<Object>>();
 			for (int i = 0; i < 8; i++)
 				futures.add(pool.submit(() -> {
 					start.await();
-					return (Integer) call(titleOnly, "getId");
+					return call(titleOnly, new Class<?>[] {resolverClass}, "toFull", resolver);
 				}));
 			start.countDown();
 			for (var future : futures)
-				assertEquals(555, future.get().intValue());
+				assertEquals(555, ((Number) call(future.get(), "getId")).intValue());
 		} finally {
 			pool.shutdownNow();
 		}
 		assertEquals(1, ((Number) getField(resolver, "calls")).intValue());
 
-		var titleClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageTitle");
-		var resolvedTitle = titleClass.getMethod("of", String.class)
-			.invoke(null, "Concurrent Resolved Title");
+		var resolvedTitle = ofTitle.invoke(null, sitePF, "Concurrent Resolved Title");
 		setField(resolver, "title", resolvedTitle);
 		setField(resolver, "titleCalls", 0);
-		var idOnly = ofId.invoke(null, resolver, 992);
+		var idOnly = ofId.invoke(null, sitePF, 992);
 		var titlePool = Executors.newFixedThreadPool(8);
 		try {
 			var start = new CountDownLatch(1);
-			var futures = new ArrayList<Future<String>>();
+			var futures = new ArrayList<Future<Object>>();
 			for (int i = 0; i < 8; i++)
 				futures.add(titlePool.submit(() -> {
 					start.await();
-					return (String) call(call(idOnly, "getTitle"), "toFullTitle");
+					return call(idOnly, new Class<?>[] {resolverClass}, "toFull", resolver);
 				}));
 			start.countDown();
 			for (var future : futures)
-				assertEquals("Concurrent Resolved Title", future.get());
+				assertEquals("Concurrent Resolved Title", call(future.get(), "toFullTitle"));
 		} finally {
 			titlePool.shutdownNow();
 		}
@@ -598,66 +762,218 @@ class ResponseTemplateTest {
 	}
 
 	@Test
-	void pageTitleNormalizesNamespacesAndInterwikiCaseInsensitively() throws Exception {
-		var titleClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageTitle");
-		var of = titleClass.getMethod("of", String.class);
+	void mwTitleNormalizesNamespacesInterwikiEqualityAndOrdering() throws Exception {
+		var mwTitleClass = loader.loadClass(PACKAGE + ".common.pageref." + "MWTitle");
+		var nsClass = loader.loadClass(PACKAGE + ".common." + "NS");
+		var of = mwTitleClass.getMethod("of", String.class);
+		var ofNs = mwTitleClass.getMethod("of", nsClass, String.class);
 
 		var title = of.invoke(null, "  CATEGORY:Foo_Bar  ");
 		assertEquals("Foo Bar", call(title, "getName"));
 		assertEquals(14, ((Number) call(call(title, "getNs"), "getId")).intValue());
 		assertEquals("Category:Foo Bar", call(title, "toFullTitle"));
+		var siteClass = loader.loadClass(PACKAGE + ".Site");
+		assertEquals("https://pathfinderwiki.com/wiki/Category:Foo_Bar",
+			call(title, new Class<?>[] {siteClass}, "toLink", sitePF));
+		assertEquals("Foo Bar", call(of.invoke(null, "Foo Bar (disambiguation)"), "toDisplayName"));
+		assertEquals("Foo Bar", call(of.invoke(null, "Foo Bar"), "toDisplayName"));
 
 		var interwiki = of.invoke(null, "PFW:Foo_Bar#Baz_Qux");
 		assertEquals("Foo Bar", call(interwiki, "getName"));
 		assertEquals("Baz_Qux", call(interwiki, "getHash"));
 		assertEquals("pfw:Foo Bar#Baz_Qux", call(interwiki, "toFullTitle"));
 
-		var explicit = titleClass.getMethod("of",
-			loader.loadClass(PACKAGE + ".common." + PREFIX + "NS"), String.class);
-		var nsClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "NS");
 		var ns = Enum.valueOf((Class) nsClass, "CATEGORY");
-		var explicitTitle = explicit.invoke(null, ns, "Foo_Bar#Baz_Qux");
+		var explicitTitle = ofNs.invoke(null, ns, "Foo_Bar#Baz_Qux");
 		assertEquals("Foo Bar", call(explicitTitle, "getName"));
 		assertEquals("Baz_Qux", call(explicitTitle, "getHash"));
 
-		// interwiki is part of identity and ordering
+		// equal titles share a hash code; interwiki is part of identity and ordering
+		assertEquals(title, of.invoke(null, "Category:Foo Bar"));
+		assertEquals(title.hashCode(), of.invoke(null, "Category:Foo Bar").hashCode());
 		assertNotEquals(title, interwiki);
 		assertTrue(((Comparable) title).compareTo(interwiki) != 0);
+		assertTrue(((Comparable) of.invoke(null, "PFW:Bar"))
+			.compareTo(of.invoke(null, "Bar")) != 0);
+		assertNotEquals(of.invoke(null, "Bar"), of.invoke(null, "Bar#hash"));
+
+		// ordering: namespace id, then title ignoring first-character case
+		var foo = of.invoke(null, "Foo");
+		var fooLower = of.invoke(null, "foo");
+		var fooUpper = of.invoke(null, "FOO");
+		var categoryFoo = ofNs.invoke(null, ns, "Foo");
+		assertEquals(0, ((Comparable) foo).compareTo(fooLower));
+		assertTrue(((Comparable) foo).compareTo(fooUpper) > 0);
+		assertTrue(((Comparable) categoryFoo).compareTo(foo) > 0);
+		assertTrue(((Comparable) foo).compareTo(categoryFoo) < 0);
+
+		// PageTitle delegates to the wrapped site-independent title
+		var pageRefClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRef");
+		var pageTitleOf = pageRefClass.getMethod("of",
+			loader.loadClass(PACKAGE + "." + "Site"), String.class);
+		var pageTitle = pageTitleOf.invoke(null, sitePF, "  CATEGORY:Foo_Bar  ");
+		assertEquals(sitePF, call(pageTitle, "getSite"));
+		assertEquals(title, call(pageTitle, "getTitle"));
+		assertEquals("Foo Bar", call(pageTitle, "getName"));
+		assertEquals(14, ((Number) call(call(pageTitle, "getNs"), "getId")).intValue());
+		assertEquals("Category:Foo Bar", call(pageTitle, "toFullTitle"));
+		assertEquals("https://pathfinderwiki.com/wiki/Category:Foo_Bar", call(pageTitle, "toLink"));
+	}
+
+	@Test
+	void pageTitleJsonSupportsCombinedAndSeparateNamespaceFields() throws Exception {
+		var titleClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageTitle");
+		var mwTitleClass = loader.loadClass(PACKAGE + ".common.pageref." + "MWTitle");
+
+		// namespace and title in one string field
+		var combined = JSON.readValue("\"Category:Foo Bar\"", titleClass);
+		assertEquals(sitePF, call(combined, "getSite"));
+		assertEquals("Category:Foo Bar", call(combined, "toFullTitle"));
+		assertEquals(14, ((Number) call(call(combined, "getNs"), "getId")).intValue());
+		assertEquals("Foo Bar", call(combined, "getName"));
+		assertEquals("Category:Foo Bar",
+			call(JSON.readValue("\"Category:Foo Bar\"", mwTitleClass), "toFullTitle"));
+		var mwSplit = JSON.readValue("{\"ns\":14,\"title\":\"Foo Bar\"}", mwTitleClass);
+		assertEquals(call(combined, "getTitle"), mwSplit);
+		assertEquals("\"Category:Foo Bar\"", JSON.writeValueAsString(mwSplit));
+
+		// namespace split into a separate field (numeric id)
+		var split = JSON.readValue("{\"ns\":14,\"title\":\"Foo Bar\"}", titleClass);
+		assertEquals(combined, split);
+		assertEquals("Category:Foo Bar", call(split, "toFullTitle"));
+		assertEquals(14, ((Number) call(call(split, "getNs"), "getId")).intValue());
+
+		// namespace split into a separate field (name)
+		var splitByName = JSON.readValue("{\"ns\":\"Category\",\"title\":\"Foo Bar\"}", titleClass);
+		assertEquals(combined, splitByName);
+
+		// a prefixed title next to a namespace field must not be prefixed twice
+		var splitWithPrefix = JSON.readValue(
+			"{\"ns\":14,\"title\":\"Category:Foo Bar\"}", titleClass);
+		assertEquals(combined, splitWithPrefix);
+
+		// object with only a title field behaves like the combined string form
+		var titleOnly = JSON.readValue("{\"title\":\"Category:Foo Bar\"}", titleClass);
+		assertEquals(combined, titleOnly);
+
+		// serialization round-trips through the combined string representation
+		var serialized = JSON.writeValueAsString(split);
+		assertEquals("\"Category:Foo Bar\"", serialized);
+		assertEquals(combined, JSON.readValue(serialized, titleClass));
+		assertEquals(split, JSON.readValue(JSON.writeValueAsString(combined), titleClass));
 	}
 
 	@Test
 	void pageCacheHonoursSizeAndLifetime() throws Exception {
-		var cacheClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageCache");
-		var titleClass = loader.loadClass(PACKAGE + ".common." + PREFIX + "PageTitle");
-		var titleOf = titleClass.getMethod("of", String.class);
+		var cacheClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageCache");
+		var titleClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageTitle");
+		var idClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageId");
+		var pageRefClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRef");
+		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
+		var titleOf = pageRefClass.getMethod("of", siteClass, String.class);
+		var idOf = pageRefClass.getMethod("of", siteClass, int.class);
 		var cache = cacheClass.getConstructor().newInstance();
-		var a = titleOf.invoke(null, "A");
-		var b = titleOf.invoke(null, "B");
+		var a = titleOf.invoke(null, sitePF, "A");
+		var b = titleOf.invoke(null, sitePF, "B");
+		var id1 = idOf.invoke(null, sitePF, 1);
+		var id2 = idOf.invoke(null, sitePF, 2);
 
-		cacheClass.getMethod("put", titleClass, int.class).invoke(cache, a, 1);
-		assertEquals(1, ((Number) cacheClass.getMethod("getPageId", titleClass).invoke(cache, a)).intValue());
-		assertEquals(a, cacheClass.getMethod("getTitle", int.class).invoke(cache, 1));
+		cacheClass.getMethod("put", titleClass, idClass).invoke(cache, a, id1);
+		assertEquals(id1, cacheClass.getMethod("getPageId", titleClass).invoke(cache, a));
+		assertEquals(a, cacheClass.getMethod("getTitle", idClass).invoke(cache, id1));
 
 		var bounded = cacheClass.getConstructor(java.time.Duration.class, int.class)
 			.newInstance(java.time.Duration.ofHours(1), 1);
-		cacheClass.getMethod("put", titleClass, int.class).invoke(bounded, a, 1);
-		cacheClass.getMethod("put", titleClass, int.class).invoke(bounded, b, 2);
+		cacheClass.getMethod("put", titleClass, idClass).invoke(bounded, a, id1);
+		cacheClass.getMethod("put", titleClass, idClass).invoke(bounded, b, id2);
 		assertEquals(1, ((Number) cacheClass.getMethod("size").invoke(bounded)).intValue());
 		assertTrue(cacheClass.getMethod("getPageId", titleClass).invoke(bounded, a) == null
 			|| cacheClass.getMethod("getPageId", titleClass).invoke(bounded, b) == null);
 
 		var expiring = cacheClass.getConstructor(java.time.Duration.class, int.class)
 			.newInstance(java.time.Duration.ofMillis(1), 10);
-		cacheClass.getMethod("put", titleClass, int.class).invoke(expiring, a, 1);
+		cacheClass.getMethod("put", titleClass, idClass).invoke(expiring, a, id1);
 		Thread.sleep(10);
 		assertNull(cacheClass.getMethod("getPageId", titleClass).invoke(expiring, a));
+
+		// overwriting one direction must remove the stale reverse mapping
+		var consistent = cacheClass.getConstructor(java.time.Duration.class, int.class)
+			.newInstance(java.time.Duration.ofHours(1), 2);
+		var put = cacheClass.getMethod("put", titleClass, idClass);
+		var getPageId = cacheClass.getMethod("getPageId", titleClass);
+		var getTitle = cacheClass.getMethod("getTitle", idClass);
+		put.invoke(consistent, a, id1);
+		put.invoke(consistent, a, id2);
+		assertEquals(id2, getPageId.invoke(consistent, a));
+		assertNull(getTitle.invoke(consistent, id1));
+		assertEquals(a, getTitle.invoke(consistent, id2));
+		put.invoke(consistent, b, id2);
+		assertNull(getPageId.invoke(consistent, a));
+		assertEquals(id2, getPageId.invoke(consistent, b));
+		assertEquals(b, getTitle.invoke(consistent, id2));
+		assertEquals(1, ((Number) cacheClass.getMethod("size").invoke(consistent)).intValue());
+	}
+
+	@Test
+	void pageCacheIsThreadSafe() throws Exception {
+		var cacheClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageCache");
+		var titleClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageTitle");
+		var idClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageId");
+		var pageRefClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRef");
+		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
+		var titleOf = pageRefClass.getMethod("of", siteClass, String.class);
+		var idOf = pageRefClass.getMethod("of", siteClass, int.class);
+		var put = cacheClass.getMethod("put", titleClass, idClass);
+		var getPageId = cacheClass.getMethod("getPageId", titleClass);
+		var getTitle = cacheClass.getMethod("getTitle", idClass);
+		var size = cacheClass.getMethod("size");
+		var cache = cacheClass.getConstructor(java.time.Duration.class, int.class)
+			.newInstance(java.time.Duration.ofHours(1), 2000);
+
+		var pool = Executors.newFixedThreadPool(8);
+		try {
+			var start = new CountDownLatch(1);
+			var futures = new ArrayList<Future<?>>();
+			for (int t = 0; t < 8; t++) {
+				var threadId = t;
+				futures.add(pool.submit(() -> {
+					start.await();
+					for (int i = 0; i < 200; i++) {
+						int id = threadId * 1000 + i + 1;
+						var title = titleOf.invoke(null, sitePF, "T" + threadId + "_" + i);
+						var pageId = idOf.invoke(null, sitePF, id);
+						put.invoke(cache, title, pageId);
+						assertEquals(pageId, getPageId.invoke(cache, title));
+						assertEquals(title, getTitle.invoke(cache, pageId));
+						size.invoke(cache);
+					}
+					return null;
+				}));
+			}
+			start.countDown();
+			for (var future : futures)
+				future.get();
+		} finally {
+			pool.shutdownNow();
+		}
+		for (int t = 0; t < 8; t++) {
+			for (int i = 0; i < 200; i++) {
+				int id = t * 1000 + i + 1;
+				var title = titleOf.invoke(null, sitePF, "T" + t + "_" + i);
+				var pageId = idOf.invoke(null, sitePF, id);
+				assertEquals(pageId, getPageId.invoke(cache, title));
+				assertEquals(title, getTitle.invoke(cache, pageId));
+			}
+		}
+		assertTrue(((Number) size.invoke(cache)).intValue() <= 2000);
 	}
 
 	@Test
 	void pageIdZeroIsTreatedAsAbsent() throws Exception {
-		var pageClass = loader.loadClass(PACKAGE + ".action.responses." + PREFIX + "Page");
+		var pageClass = loader.loadClass(PACKAGE + ".action.responses." + "Page");
 		var page = JSON.readValue("{\"pageid\":0,\"ns\":2,\"title\":\"User:Foo\"}", pageClass);
-		assertEquals(Boolean.FALSE, call(call(page, "getPage"), "hasId"));
+		var pageIdClass = loader.loadClass(PACKAGE + ".common.pageref.PageId");
+		assertFalse(pageIdClass.isInstance(call(page, "getPage")));
 	}
 
 	// ---- harness ---------------------------------------------------------
@@ -711,7 +1027,7 @@ class ResponseTemplateTest {
 
 	private static Config config() {
 		return new Config("testwiki", "testwiki-api", "online.hegner.mwapigen",
-			PACKAGE, PREFIX, "testwiki-api",
+			PACKAGE, "testwiki-api",
 			List.of(new Config.WikiEntry("PF", "https://pathfinderwiki.com"),
 				new Config.WikiEntry("SF", "https://starfinderwiki.com")));
 	}

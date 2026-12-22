@@ -1,4 +1,4 @@
-package {{PACKAGE}}.common;
+package {{PACKAGE}}.common.pageref;
 
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -11,13 +11,19 @@ import org.jspecify.annotations.Nullable;
  * ({@code title -> id} and {@code id -> title}).
  *
  * <p>Each executor owns one cache. The default lifetime and size can be
- * overridden by constructing a cache with {@link #{{PREFIX}}PageCache(Duration, int)}
+ * overridden by constructing a cache with {@link #PageCache(Duration, int)}
  * and passing it to the executor/client constructors. A zero or negative
  * lifetime disables time-based expiry; a size of zero disables caching.
  */
-public class {{PREFIX}}PageCache {
+public class PageCache {
 
+	/**
+	 * Default maximum cache entry lifetime.
+	 */
 	public static final Duration DEFAULT_MAX_LIFETIME = Duration.ofHours(1);
+	/**
+	 * Default maximum number of cache entries.
+	 */
 	public static final int DEFAULT_MAX_SIZE = 10_000;
 
 	private final Duration maxLifetime;
@@ -25,16 +31,22 @@ public class {{PREFIX}}PageCache {
 	private final int maxSize;
 
 	private final Object lock = new Object();
-	private final LinkedHashMap<{{PREFIX}}PageTitle, Entry<Integer>> pageIds =
+	private final LinkedHashMap<PageTitle, Entry<PageId>> pageIds =
 		new LinkedHashMap<>(16, 0.75f, true);
-	private final LinkedHashMap<Integer, Entry<{{PREFIX}}PageTitle>> titles =
+	private final LinkedHashMap<PageId, Entry<PageTitle>> titles =
 		new LinkedHashMap<>(16, 0.75f, true);
 
-	public {{PREFIX}}PageCache() {
+	/**
+	 * Creates a page cache.
+	 */
+	public PageCache() {
 		this(DEFAULT_MAX_LIFETIME, DEFAULT_MAX_SIZE);
 	}
 
-	public {{PREFIX}}PageCache(Duration maxLifetime, int maxSize) {
+	/**
+	 * Creates a page cache.
+	 */
+	public PageCache(Duration maxLifetime, int maxSize) {
 		this.maxLifetime = Objects.requireNonNull(maxLifetime, "maxLifetime");
 		if(maxSize < 0)
 			throw new IllegalArgumentException("maxSize must be >= 0");
@@ -44,11 +56,14 @@ public class {{PREFIX}}PageCache {
 		this.maxSize = maxSize;
 	}
 
-	public @Nullable Integer getPageId({{PREFIX}}PageTitle title) {
-		Objects.requireNonNull(title, "title");
+	/**
+	 * Returns the cached page id for the given title, or null.
+	 */
+	public @Nullable PageId getPageId(PageTitle title) {
+		var key = normalize(title);
 		synchronized(lock) {
 			evictExpired();
-			var entry = pageIds.get(title);
+			var entry = pageIds.get(key);
 			if(entry == null)
 				return null;
 			titles.get(entry.value());
@@ -56,7 +71,11 @@ public class {{PREFIX}}PageCache {
 		}
 	}
 
-	public @Nullable {{PREFIX}}PageTitle getTitle(int id) {
+	/**
+	 * Returns the cached title for the given page id, or null.
+	 */
+	public @Nullable PageTitle getTitle(PageId id) {
+		Objects.requireNonNull(id, "id");
 		synchronized(lock) {
 			evictExpired();
 			var entry = titles.get(id);
@@ -67,8 +86,12 @@ public class {{PREFIX}}PageCache {
 		}
 	}
 
-	public void put({{PREFIX}}PageTitle title, int id) {
-		Objects.requireNonNull(title, "title");
+	/**
+	 * Stores a title/id mapping in both cache directions.
+	 */
+	public void put(PageTitle title, PageId id) {
+		var key = normalize(title);
+		Objects.requireNonNull(id, "id");
 		if(maxSize == 0)
 			return;
 		synchronized(lock) {
@@ -76,12 +99,32 @@ public class {{PREFIX}}PageCache {
 			long expiresAt = maxLifetimeNanos == 0L
 				? Long.MAX_VALUE
 				: System.nanoTime() + maxLifetimeNanos;
-			pageIds.put(title, new Entry<>(id, expiresAt));
-			titles.put(id, new Entry<>(title, expiresAt));
+			// Drop stale reverse mappings so both directions stay consistent
+			// and neither map can grow past maxSize.
+			var previousId = pageIds.get(key);
+			if(previousId != null && !previousId.value().equals(id))
+				removeTitleMapping(previousId.value(), key);
+			var previousTitle = titles.get(id);
+			if(previousTitle != null && !key.equals(previousTitle.value()))
+				removeIdMapping(previousTitle.value(), id);
+			pageIds.put(key, new Entry<>(id, expiresAt));
+			titles.put(id, new Entry<>(key, expiresAt));
 			trim();
 		}
 	}
 
+	/**
+	 * Normalizes a title reference to its site-bound title value so that
+	 * lookups and cache entries agree on identity even for full references.
+	 */
+	private static PageTitle normalize(PageTitle title) {
+		Objects.requireNonNull(title, "title");
+		return PageRef.of(title.getSite(), title.getTitle());
+	}
+
+	/**
+	 * Removes all cached mappings.
+	 */
 	public void clear() {
 		synchronized(lock) {
 			pageIds.clear();
@@ -97,10 +140,16 @@ public class {{PREFIX}}PageCache {
 		}
 	}
 
+	/**
+	 * Returns the maximum lifetime of cache entries.
+	 */
 	public Duration getMaxLifetime() {
 		return maxLifetime;
 	}
 
+	/**
+	 * Returns the maximum number of cached mappings.
+	 */
 	public int getMaxSize() {
 		return maxSize;
 	}
@@ -114,7 +163,7 @@ public class {{PREFIX}}PageCache {
 			var entry = idIt.next();
 			if(entry.getValue().expiresAt() - now <= 0) {
 				idIt.remove();
-				titles.remove(entry.getValue().value());
+				removeTitleMapping(entry.getValue().value(), entry.getKey());
 			}
 		}
 		var titleIt = titles.entrySet().iterator();
@@ -122,9 +171,21 @@ public class {{PREFIX}}PageCache {
 			var entry = titleIt.next();
 			if(entry.getValue().expiresAt() - now <= 0) {
 				titleIt.remove();
-				pageIds.remove(entry.getValue().value());
+				removeIdMapping(entry.getValue().value(), entry.getKey());
 			}
 		}
+	}
+
+	private void removeTitleMapping(PageId id, PageTitle expectedTitle) {
+		var reverse = titles.get(id);
+		if(reverse != null && expectedTitle.equals(reverse.value()))
+			titles.remove(id);
+	}
+
+	private void removeIdMapping(PageTitle title, PageId expectedId) {
+		var reverse = pageIds.get(title);
+		if(reverse != null && reverse.value().equals(expectedId))
+			pageIds.remove(title);
 	}
 
 	private void trim() {
@@ -132,7 +193,7 @@ public class {{PREFIX}}PageCache {
 			var it = pageIds.entrySet().iterator();
 			var eldest = it.next();
 			it.remove();
-			titles.remove(eldest.getValue().value());
+			removeTitleMapping(eldest.getValue().value(), eldest.getKey());
 		}
 	}
 

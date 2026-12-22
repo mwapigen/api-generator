@@ -2,14 +2,23 @@ package {{PACKAGE}}.action.common;
 
 import java.util.List;
 
-import {{PACKAGE}}.common.{{PREFIX}}Exceptions;
-import {{PACKAGE}}.common.{{PREFIX}}Exceptions.{{PREFIX}}ApiException;
+import {{PACKAGE}}.common.Exceptions;
+import {{PACKAGE}}.common.Exceptions.ApiException;
 
-public class {{PREFIX}}ActionExceptions {
+/**
+ * Runtime exceptions used by the Action API layer.
+ */
+public class ActionExceptions {
 
-	public static class {{PREFIX}}MultipleExceptions extends {{PREFIX}}ApiException {
+	/**
+	 * Aggregates multiple Action API exceptions into one failure.
+	 */
+	public static class MultipleExceptions extends ApiException {
+		/**
+		 * Creates an aggregate exception from the given failures.
+		 */
 		@SuppressWarnings("methodref.receiver.bound")
-		public {{PREFIX}}MultipleExceptions(List<{{PREFIX}}ApiException> list) {
+		public MultipleExceptions(List<ApiException> list) {
 			super(list.size()+" errors occurred");
 			list.forEach(this::addSuppressed);
 		}

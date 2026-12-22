@@ -8,11 +8,11 @@ package @(pkg).action.parameters;
 
 
 import com.fasterxml.jackson.annotation.JsonValue;
-import @(pkg).@(p.getModule().getClassPrefix())Site;
-import @(pkg).action.common.@(p.getModule().getClassPrefix())Module;
-import @(pkg).action.common.@(p.getModule().getClassPrefix())Submodule;
-@if(p.isSubmodule() && "main".equals(p.getModule().getPath()) && "action".equals(p.getRawName())) {
-import @(pkg).common.@(p.getModule().getClassPrefix())ApiResponse;
+import @(pkg).Site;
+import @(pkg).action.common.Module;
+import @(pkg).action.common.Submodule;
+@if(p.isSubmodule()) {
+import @(pkg).common.ApiResponse;
 }
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -35,22 +35,16 @@ public enum @p.getJavaType() {
 			@if(p.isSubmodule()) {
 				, @(v.getReferencedModule().getJavaName()).class
 			}
-			, @if(v.getSupportedWikis().size() == cfg.wikis().size()) {@(p.getModule().getClassPrefix())Site.SET_ALL}else{java.util.EnumSet.of(@for((i,w):v.getSupportedWikis()) {@if(!i.first()){, }@(p.getModule().getClassPrefix())Site.@w.name()})}
+			, @if(v.getSupportedWikis().size() == cfg.wikis().size()) {Site.SET_ALL}else{java.util.EnumSet.of(@for((i,w):v.getSupportedWikis()) {@if(!i.first()){, }Site.@w.name()})}
 		)@if(!it.last()){,}else{;}}
 
 	private final String jsonValue;
 	@if(p.isSubmodule()) {
-		private final Class<? extends @p.getJavaModuleType()> type;
+		private final Class<? extends @(p.getJavaModuleType())<?>> type;
 	}
-	private final java.util.EnumSet<@(p.getModule().getClassPrefix())Site> supportedSites;
+	private final java.util.EnumSet<Site> supportedSites;
 	@if(p.isSubmodule()) {
-		public static interface @p.getJavaModuleType() extends @(p.getModule().getClassPrefix())Module {}
-
-		@if("main".equals(p.getModule().getPath()) && "action".equals(p.getRawName())) {
-		public static interface @(p.getModule().getClassPrefix())ResponseAction<T extends @(p.getModule().getClassPrefix())ApiResponse> extends @p.getJavaModuleType() {
-			Class<T> responseType();
-		}
-		}
+		public static interface @p.getJavaModuleType()<RESPONSE extends ApiResponse> extends Module<RESPONSE> {}
 
 		@*
 		public static @p.getJavaType() fromType(@p.getJavaModuleType() @p.getSafeName()) @{
@@ -79,13 +73,13 @@ public enum @p.getJavaType() {
 		@}
 		*@
 
-		public static class @p.getJavaSubmoduleType() extends @(p.getModule().getClassPrefix())Submodule<@p.getJavaType(), @p.getJavaModuleType()>{
-			public @p.getJavaSubmoduleType()(@p.getJavaType() k, @p.getJavaModuleType() v) @{
+		public static class @p.getJavaSubmoduleType() extends Submodule<@p.getJavaType(), @(p.getJavaModuleType())<?>>{
+			public @p.getJavaSubmoduleType()(@p.getJavaType() k, @(p.getJavaModuleType())<?> v) @{
 				super(k,v);
 			@}
 		}
 
-		public static @p.getJavaSubmoduleType() createSubmodule(@p.getJavaModuleType() module) {
+		public static @p.getJavaSubmoduleType() createSubmodule(@(p.getJavaModuleType())<?> module) {
 			return new @p.getJavaSubmoduleType()(switch(module) @{
 				@for(val:p.getEnumValues()) {
 					case @val.getReferencedModule().getJavaName() g -> @val.getSafeName();}
@@ -93,7 +87,7 @@ public enum @p.getJavaType() {
 			@}, module);
 		}
 
-		public static List<@p.getJavaSubmoduleType()> createSubmodule(@p.getJavaModuleType()... modules) @{
+		public static List<@p.getJavaSubmoduleType()> createSubmodule(@(p.getJavaModuleType())<?>... modules) @{
 			var result = new ArrayList<@p.getJavaSubmoduleType()>();
 			for(var v:modules) @{
 				result.add(createSubmodule(v));

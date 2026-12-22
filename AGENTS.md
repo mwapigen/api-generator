@@ -20,6 +20,14 @@ java -jar target/api-generator-*.jar \
   --cache-dir .cache/api
 ```
 
+- **After every change, rebuild the CLI and regenerate both local clients** (`output/ttrpghistory` and `output/wikipedia`), then compile them. Use `--skip-compile-check` during generation and compile the generated projects explicitly:
+  ```bash
+  mvn -q -DskipTests clean package
+  java -jar target/api-generator-*.jar --config configs/ttrpghistory.yaml --out output/ttrpghistory --cache-dir .cache/api --skip-compile-check
+  java -jar target/api-generator-*.jar --config configs/wikipedia.yaml --out output/wikipedia --cache-dir .cache/api --skip-compile-check
+  mvn -q -f output/ttrpghistory/pom.xml -P '!nullness' clean compile
+  mvn -q -f output/wikipedia/pom.xml -P '!nullness' clean compile
+  ```
 - Plain `java -jar` works: the shade manifest supplies the `--add-opens`/`--add-exports` flags needed by google-java-format.
 - Generation runs `mvn clean compile` in the output unless `--skip-compile-check` is passed. The Wikipedia build can take 20–30+ minutes; use `--skip-compile-check` while iterating, then compile once.
 - Quick generated-client compile without Checker overhead: `mvn -f output/<name>/pom.xml -P '!nullness' clean compile`. Omit the profile for the full nullness-checked build.
@@ -33,9 +41,14 @@ java -jar target/api-generator-*.jar \
 - Entry point: `Main` (picocli) → `Config` → `Generator` → `ProjectWriter`.
 - `Generator` fetches siteinfo/paraminfo (paraminfo batched up to 50 modules per request), walks the module graph, injects documentation from `meta=allmessages`, applies special cases, and builds the REST OpenAPI model when `configs/*.yaml` has a `rest:` section (`groups`); each wiki has a base `url` plus optional `actionPath` (default `/w/api.php`) and `restDiscoveryPath` (default `/w/rest.php`, discovery at `<path>/specs/v0/discovery`).
 - `model/`: `APIInfo` merges NS/Interwiki/UserGroup; `APIModule` merges modules and extracts page/continue/limit parameters; `APIParam` merges parameters and derives Java names. `rest/`: discovery/OpenAPI ingestion and REST model builder.
-- `src/main/resources/runtime/**`: static runtime classes copied with `{{PACKAGE}}`/`{{PREFIX}}` substitution only; not formatter-processed.
+- `src/main/resources/runtime/**`: static runtime classes copied with `{{PACKAGE}}` substitution only; not formatter-processed.
 - `src/main/rocker/**/*.rocker.raw`: generated modules/enums/README; rendered then formatted with google-java-format AOSP.
 - `ProjectWriter.RUNTIME_TEMPLATES` is a hardcoded manifest. Adding/removing a runtime template requires updating it and `ProjectWriterTest` (currently expects 58 generated Java files in the test project).
+
+## Changelog
+
+- Keep `CHANGELOG.md` up to date based on the root `pom.xml` version: add changes under the section matching the current `<version>`, and add or bump that section when the pom version changes.
+- `CHANGELOG.md` is copied verbatim into every generated client project by `ProjectWriter`; do not add a separate template copy.
 
 ## Generated-code invariants
 
@@ -57,7 +70,7 @@ java -jar target/api-generator-*.jar \
 
 - In Rocker `.raw` files, escape literal `@` as `@@`.
 - When a Rocker expression is followed by more Java syntax, delimit it: `@(param.getLocalName()).stream()`, not `@param.getLocalName().stream()`.
-- Runtime `.tpl` files are plain text with only `{{PACKAGE}}` and `{{PREFIX}}` substitution.
+- Runtime `.tpl` files are plain text with only `{{PACKAGE}}` substitution.
 
 ## Tests and CI
 

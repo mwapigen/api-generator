@@ -2,7 +2,7 @@ package {{PACKAGE}}.action.responses;
 
 import org.jspecify.annotations.Nullable;
 
-import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
+import {{PACKAGE}}.common.AnyJson;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,11 +18,11 @@ import lombok.ToString;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}Protection extends {{PREFIX}}AnyJson {
+public class Protection extends AnyJson {
 
-	private @Nullable String type;
-	private @Nullable String level;
+	private String type;
+	private String level;
 	/** ISO-8601 timestamp or {@code "infinity"} */
-	private @Nullable String expiry;
+	private String expiry;
 	private @Nullable Boolean cascade;
 }

@@ -1,7 +1,7 @@
 @import online.hegner.mwapigen.apigen.Config
 @import online.hegner.mwapigen.apigen.rest.RestOperation
 
-@args(Config cfg, RestOperation op, String pkg, String prefix)
+@args(Config cfg, RestOperation op, String pkg)
 
 package @(pkg).rest.endpoints.@(op.getPackageSuffix());
 
@@ -16,11 +16,11 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 
-import @(pkg).@(prefix)Site;
-import @(pkg).common.@(prefix)PageTitle;
-import @(pkg).rest.@(prefix)RestAction;
-import @(pkg).rest.@(prefix)RestRequestContext;
-import @(pkg).rest.@(prefix)RestResponseContext;
+import @(pkg).Site;
+import @(pkg).common.pageref.MWRef;
+import @(pkg).rest.RestAction;
+import @(pkg).rest.RestRequestContext;
+import @(pkg).rest.RestResponseContext;
 @for(imp:op.getModelImports()) {import @(pkg).rest.models.@(imp).*;}
 
 @if(op.getSummary()!=null || op.getDescription()!=null) {/**
@@ -29,7 +29,7 @@ import @(pkg).rest.@(prefix)RestResponseContext;
 @if(op.getDescription()!=null) { * @(op.getDescription())
 }
  */}
-public class @(op.getClassName()) implements @(prefix)RestAction<@(op.getResponse().getJavaType())> {
+public class @(op.getClassName()) implements RestAction<@(op.getResponse().getJavaType())> {
 	@for(p:op.getPathParams()) {private final @(p.getJavaType()) @(p.getJavaName());}
 	@for(p:op.getQueryParams()) {@if(p.isRequired()) {private final @(p.getJavaType()) @(p.getJavaName());}else{private @(p.getNullableJavaType()) @(p.getJavaName());}}
 	@for(p:op.getHeaderParams()) {@if(p.isRequired()) {private final @(p.getJavaType()) @(p.getJavaName());}else{private @(p.getNullableJavaType()) @(p.getJavaName());}}
@@ -46,7 +46,7 @@ public class @(op.getClassName()) implements @(prefix)RestAction<@(op.getRespons
 		return new @(op.getClassName())(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@(p.getJavaName())});
 	}
 	@if(op.hasTitleParam()) {
-	public static @(op.getClassName()) create(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@if(p.isTitle()) {@(prefix)PageTitle @(p.getJavaName())}else{@(p.getJavaType()) @(p.getJavaName())}}) {
+	public static @(op.getClassName()) create(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@if(p.isTitle()) {MWRef @(p.getJavaName())}else{@(p.getJavaType()) @(p.getJavaName())}}) {
 		return new @(op.getClassName())(@for((i,p):op.getRequiredParams()) {@if(!i.first()){, }@if(p.isTitle()) {@(p.getJavaName()).toFullTitle()}else{@(p.getJavaName())}});
 	}
 	}
@@ -106,12 +106,12 @@ public class @(op.getClassName()) implements @(prefix)RestAction<@(op.getRespons
 	}
 
 	@@Override
-	public EnumSet<@(prefix)Site> supportedSites() {
-		@if(op.getSupportedSites().size() == cfg.wikis().size()) {return @(prefix)Site.SET_ALL;}else{return EnumSet.of(@for((i,s):op.getSupportedSites()) {@if(i.index()>0){, }@(prefix)Site.@(s)});}
+	public EnumSet<Site> supportedSites() {
+		@if(op.getSupportedSites().size() == cfg.wikis().size()) {return Site.SET_ALL;}else{return EnumSet.of(@for((i,s):op.getSupportedSites()) {@if(i.index()>0){, }Site.@(s)});}
 	}
 
 	@@Override
-	public void configure(@(prefix)RestRequestContext ctx) {
+	public void configure(RestRequestContext ctx) {
 		@for(p:op.getPathParams()) {ctx.path("@(p.getRawName())", @(p.getJavaName()));}
 		@for(p:op.getQueryParams()) {ctx.query("@(p.getRawName())", @(p.getJavaName()));}
 		@for(p:op.getHeaderParams()) {ctx.header("@(p.getRawName())", @(p.getJavaName()));}
@@ -140,7 +140,7 @@ public class @(op.getClassName()) implements @(prefix)RestAction<@(op.getRespons
 	}
 
 	@@Override
-	public @(op.getResponse().getNullableJavaType()) decode(@(prefix)RestResponseContext response) {
+	public @(op.getResponse().getNullableJavaType()) decode(RestResponseContext response) {
 		@if(op.getResponse().isVoid()) {return null;}
 		else if(op.getResponse().isText()) {return response.text();}
 		else if(op.getResponse().isBinary()) {return response.body();}

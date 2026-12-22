@@ -19,11 +19,30 @@
           "mime": "image/jpeg",
           "mediatype": "BITMAP",
           "metadata": [
-            { "name": "ImageDescription", "value": "Example" },
-            { "name": "JPEGFileComment", "value": ["a", "b"] }
+            {
+              "name": "ImageDescription",
+              "value": "Example"
+            },
+            {
+              "name": "JPEGFileComment",
+              "value": [
+                "a",
+                "b"
+              ]
+            }
           ],
           "extmetadata": {
-            "LicenseShortName": { "value": "CC0", "source": "commons" }
+            "LicenseShortName": {
+              "value": "CC0",
+              "source": "commons"
+            }
+          },
+          "thumburls": {
+            "320": {
+              "url": "https://upload.wikimedia.org/wikipedia/en/thumb/a/a9/Example.jpg/320px-Example.jpg",
+              "width": 320,
+              "height": 320
+            }
           }
         }
       ]

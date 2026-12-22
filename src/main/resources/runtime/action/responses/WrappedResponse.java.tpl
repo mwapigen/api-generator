@@ -7,8 +7,8 @@ import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
-import {{PACKAGE}}.common.{{PREFIX}}ApiMessage;
+import {{PACKAGE}}.common.AnyJson;
+import {{PACKAGE}}.common.ApiMessage;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -28,13 +28,13 @@ import lombok.ToString;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}WrappedResponse extends {{PREFIX}}AnyJson {
+public class WrappedResponse extends AnyJson {
 
 	private @Nullable Boolean batchcomplete;
 	@JsonProperty("query-continue-offset")
 	private @Nullable Integer queryContinueOffset;
-	private @Nullable List<{{PREFIX}}ApiMessage> warnings;
-	private @Nullable List<{{PREFIX}}ApiMessage> errors;
+	private @Nullable List<ApiMessage> warnings;
+	private @Nullable List<ApiMessage> errors;
 	@JsonProperty("continue")
 	private @Nullable Map<String, String> continueMap;
 	/** effective limits when a request used {@code limit=max} */

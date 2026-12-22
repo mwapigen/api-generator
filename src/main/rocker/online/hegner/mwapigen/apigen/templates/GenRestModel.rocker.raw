@@ -1,6 +1,6 @@
 @import online.hegner.mwapigen.apigen.rest.RestModelClass
 
-@args(RestModelClass model, String pkg, String prefix)
+@args(RestModelClass model, String pkg)
 
 package @(pkg).rest.models.@(model.getPackageSuffix());
 
@@ -18,7 +18,10 @@ import lombok.ToString;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
-import @(pkg).common.@(prefix)AnyJson;
+import @(pkg).common.AnyJson;
+import @(pkg).common.pageref.PageId;
+import @(pkg).common.pageref.MWRef;
+import @(pkg).common.pageref.PageTitle;
 @for(imp:model.getImports()) {import @(pkg).rest.models.@(imp).*;}
 
 @if(model.getDescription()!=null) {/** @(model.getDescription()) */}
@@ -27,10 +30,10 @@ import @(pkg).common.@(prefix)AnyJson;
 @@EqualsAndHashCode(callSuper = true)
 @@ToString(callSuper = true)
 @@JsonInclude(JsonInclude.Include.NON_NULL)
-public class @(model.getName()) extends @(prefix)AnyJson {
+public class @(model.getName()) extends AnyJson {
 	@for(field:model.getFields()) {
 		@if(field.getDescription()!=null) {/** @(field.getDescription()) */}
 		@if(field.isJsonPropertyRequired()) {@@JsonProperty("@(field.getRawName())")}
-		private @(field.getNullableJavaType()) @(field.getJavaName());
+		private @if(field.isRequired()) {@(field.getJavaType())} else {@(field.getNullableJavaType())} @(field.getJavaName());
 	}
 }

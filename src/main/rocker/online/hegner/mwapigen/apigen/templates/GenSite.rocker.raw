@@ -1,6 +1,7 @@
 @import online.hegner.mwapigen.apigen.Config
+@import online.hegner.mwapigen.apigen.model.APIInfo
 
-@args(Config cfg, String pkg)
+@args(Config cfg, APIInfo info, String pkg)
 
 package @(pkg);
 
@@ -10,12 +11,28 @@ import lombok.Getter;
 
 @@Getter
 @@RequiredArgsConstructor
-public enum @(cfg.classPrefix())Site {
+public enum Site {
 	@for((it,w):cfg.wikis()) {
-		@w.name()("@w.actionURL()", "@w.restURL()")@if(!it.last()){,}else{;}}
+		@w.name()(
+			"@w.baseURL()",
+			"@w.actionURL()",
+			"@w.restURL()",
+			"@info.getNamespaceLabel(4, w.name())",
+			"@info.getNamespaceLabel(5, w.name())")@if(!it.last()){,}else{;}}
 
-	public static final EnumSet<@(cfg.classPrefix())Site> SET_ALL = EnumSet.allOf(@(cfg.classPrefix())Site.class);
+	public static final EnumSet<Site> SET_ALL = EnumSet.allOf(Site.class);
 
+	private final String baseURL;
 	private final String apiURL;
 	private final String restURL;
+	private final String projectNamespace;
+	private final String projectTalkNamespace;
+
+	public String getProjectNamespacePrefix() {
+		return projectNamespace + ":";
+	}
+
+	public String getProjectTalkNamespacePrefix() {
+		return projectTalkNamespace + ":";
+	}
 }

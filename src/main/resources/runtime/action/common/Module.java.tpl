@@ -8,23 +8,38 @@ import org.apache.hc.client5.http.entity.mime.MultipartEntityBuilder;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 
-import {{PACKAGE}}.{{PREFIX}}Site;
-import {{PACKAGE}}.action.{{PREFIX}}ActionExecutor;
-import {{PACKAGE}}.action.parameters.{{PREFIX}}QueryTokensType;
-import {{PACKAGE}}.common.{{PREFIX}}ApiResponse;
+import {{PACKAGE}}.Site;
+import {{PACKAGE}}.action.ActionExecutor;
+import {{PACKAGE}}.action.parameters.QueryTokensType;
+import {{PACKAGE}}.common.ApiResponse;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
-public interface {{PREFIX}}Module {
+/**
+ * A generated Action API module that can build a request and describe its supported sites.
+ */
+public interface Module<RESPONSE extends ApiResponse> {
 
+	/**
+	 * Adds this module and its submodules to the supplied request context.
+	 */
 	public void buildRequest(RequestContext ctx);
 
+	/**
+	 * Returns the traversal builder for this module.
+	 */
 	public Builder builder();
 
-	public java.util.EnumSet<{{PACKAGE}}.{{PREFIX}}Site> supportedSites();
+	/**
+	 * Returns the sites on which this module is supported.
+	 */
+	public java.util.EnumSet<{{PACKAGE}}.Site> supportedSites();
 
-	/** the typed response for this action, or null when no response class exists */
-	public default @Nullable Class<? extends {{PREFIX}}ApiResponse> responseType() {
+	/**
+	 * Returns the typed response class for this action, or {@code null} when
+	 * no response class is registered.
+	 */
+	public default @Nullable Class<RESPONSE> responseType() {
 		return null;
 	}
 
@@ -46,8 +61,14 @@ public interface {{PREFIX}}Module {
 		return 0L;
 	}
 
-	public static record RequestContext({{PREFIX}}ActionExecutor api, ClassicRequestBuilder req, String paramPrefix, boolean forceNewToken) {
+	/**
+	 * Mutable request-building context passed to generated modules.
+	 */
+	public static record RequestContext(ActionExecutor api, ClassicRequestBuilder req, String paramPrefix, boolean forceNewToken) {
 
+		/**
+		 * Adds a non-null parameter to the request.
+		 */
 		public void addParameter(String key, @Nullable Object val) {
 			if(val != null)
 				req.addParameter(paramPrefix+key, val.toString());
@@ -62,40 +83,64 @@ public interface {{PREFIX}}Module {
 		}
 
 		/** rejects a parameter or value that is not available on the target site */
-		public void checkSupported(String name, java.util.Collection<{{PACKAGE}}.{{PREFIX}}Site> supported) {
-			if(supported.containsAll({{PACKAGE}}.{{PREFIX}}Site.SET_ALL))
+		public void checkSupported(String name, java.util.Collection<{{PACKAGE}}.Site> supported) {
+			if(supported.containsAll({{PACKAGE}}.Site.SET_ALL))
 				return;
 			if(!supported.contains(api.getSite()))
-				throw new {{PACKAGE}}.action.{{PREFIX}}ActionExecutor.UnsupportedParameterException(name, api.getSite());
+				throw new {{PACKAGE}}.action.ActionExecutor.UnsupportedParameterException(name, api.getSite());
 		}
 
-		public void checkSupported(String name, {{PACKAGE}}.{{PREFIX}}Site... supported) {
-			var set = java.util.EnumSet.noneOf({{PACKAGE}}.{{PREFIX}}Site.class);
+		/**
+		 * Rejects a parameter or value that is not available on the target site.
+		 */
+		public void checkSupported(String name, {{PACKAGE}}.Site... supported) {
+			var set = java.util.EnumSet.noneOf({{PACKAGE}}.Site.class);
 			java.util.Collections.addAll(set, supported);
 			checkSupported(name, set);
 		}
 
-		public String requestToken({{PREFIX}}QueryTokensType type) {
+		/**
+		 * Returns a CSRF token for the given token type, requesting one when needed.
+		 */
+		public String requestToken(QueryTokensType type) {
 			return api.requestToken(type, forceNewToken);
 		}
 
+		/**
+		 * Returns a child context with an extended parameter prefix.
+		 */
 		public RequestContext appendParamPrefix(String app) {
 			return new RequestContext(api, req, paramPrefix+app, forceNewToken);
 		}
 	}
 
+	/**
+	 * Traverses a module and its submodules.
+	 */
 	public abstract class Builder {
 
-		public abstract void forEachModule(Consumer<{{PREFIX}}Module> c);
+		/**
+		 * Visits this module and all nested submodules.
+		 */
+		public abstract void forEachModule(Consumer<Module<?>> c);
 
-		public java.util.List<{{PREFIX}}Module> listModules() {
-			var list = new java.util.ArrayList<{{PREFIX}}Module>();
+		/**
+		 * Returns this module and all nested submodules.
+		 */
+		public java.util.List<Module<?>> listModules() {
+			var list = new java.util.ArrayList<Module<?>>();
 			forEachModule(list::add);
 			return list;
 		}
 
-		public abstract <T> T mapReduce(Function<{{PREFIX}}Module, T> map, BinaryOperator<T> reduce);
+		/**
+		 * Maps and reduces this module and all nested submodules.
+		 */
+		public abstract <T> T mapReduce(Function<Module<?>, T> map, BinaryOperator<T> reduce);
 
+		/**
+		 * Returns true when the request must use POST.
+		 */
 		public boolean requiresPost() {
 			return mapReduce(m->m.builder().internalRequiresPost(), (a,b)->a||b);
 		}

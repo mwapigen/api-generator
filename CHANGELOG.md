@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-12-22
+
+### Changed
+
+- Refined the generated client API around a sealed, site-bound `PageRef` hierarchy
+  (`PageId`, `PageTitle`, `PageRefFull`) and `MWTitle` under `common.pageref`.
+- Split generated runtime code into shared `common`, Action-only `action`, and
+  REST-only `rest` packages.
+- Improved REST model naming and common-model merging.
+- Updated generator dependencies and build configuration.
+
+## [0.1.0] - 2026-12-16
+
+### Added
+
+- Initial MediaWiki API client generator with typed Action API modules,
+  parameters, response models, site support checks, retries, and per-executor
+  page caching.
+- REST API client generation from per-site OpenAPI discovery documents, sharing
+  the Action API HTTP transport, authentication, retry strategy, and JSON mapper.
+- Generated Maven projects including README, Apache 2.0 license, nullness-checked
+  build profile, and Sonatype Central publishing workflow.
+- Deterministic generation and weekly client regeneration pipeline.

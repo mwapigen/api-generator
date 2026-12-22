@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}ApiMessage extends {{PREFIX}}AnyJson {
+public class ApiMessage extends AnyJson {
 
 	private @Nullable String code;
 	private @Nullable String text;

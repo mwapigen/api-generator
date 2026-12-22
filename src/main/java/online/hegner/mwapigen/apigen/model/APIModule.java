@@ -39,7 +39,6 @@ import lombok.Getter;
 @Getter
 public class APIModule {
 
-	private String classPrefix;
 	private String path;
 	private String prefix;
 	@Setter
@@ -69,7 +68,6 @@ public class APIModule {
 	 * Merge the per-wiki definitions of one module into a single
 	 * {@link APIModule}.
 	 *
-	 * @param classPrefix the configured class prefix (e.g. {@code AAPI})
 	 * @param perWiki     wiki → module definition; only wikis that have the
 	 *                    module (and where it is neither deprecated nor
 	 *                    internal) appear in the map
@@ -77,12 +75,10 @@ public class APIModule {
 	 *                    with the bots-parent signature and later tasks)
 	 */
 	public static APIModule create(
-		String classPrefix,
 		Map<Config.WikiEntry, DTOs.GenAPIModule> perWiki,
 		APIInfo global
 	) {
 		var r = new APIModule();
-		r.classPrefix = classPrefix;
 
 		// iterate wikis in config order (from global) so the merge is
 		// deterministic regardless of the caller's map implementation
@@ -198,9 +194,7 @@ public class APIModule {
 	public static record PageSetter(String idField, String pageField, boolean multi, boolean required) {}
 
 	private static void extractPageTitle(APIModule mod) {
-		// match on the prefix-less java name so the configured class prefix
-		// (e.g. "MW" → "MWParse") does not break the special cases
-		var name = mod.getJavaName().substring(mod.classPrefix.length());
+		var name = mod.getJavaName();
 		mod.pageSetter = switch (name) {
 			case "Parse" -> new PageSetter("pageid", "page", false, false);
 			case "Query" -> new PageSetter("pageids", "titles", true, false);
@@ -240,7 +234,7 @@ public class APIModule {
 	}
 
 	public String getJavaName() {
-		return javaName(classPrefix, path);
+		return javaName(path);
 	}
 
 	/** true if the module must be posted on at least one wiki */
@@ -295,25 +289,24 @@ public class APIModule {
 		if (path == null)
 			return null;
 		return switch (path) {
-			case "query" -> classPrefix + "QueryResponse";
-			case "parse" -> classPrefix + "ParseResponse";
-			case "edit" -> classPrefix + "EditResponse";
-			case "delete" -> classPrefix + "DeleteResponse";
-			case "upload" -> classPrefix + "UploadResponse";
-			case "userrights" -> classPrefix + "UserrightsResponse";
+			case "query" -> "QueryResponse";
+			case "parse" -> "ParseResponse";
+			case "edit" -> "EditResponse";
+			case "delete" -> "DeleteResponse";
+			case "upload" -> "UploadResponse";
+			case "userrights" -> "UserrightsResponse";
 			default -> null;
 		};
 	}
 
 	/** pure derivation of the module's Java class name from its path */
-	public static String javaName(String classPrefix, String path) {
-		return classPrefix
-			+ CaseFormat.LOWER_HYPHEN.converterTo(CaseFormat.UPPER_CAMEL).convert(
-				path.replace('+', '-').replace('.', '-')
-			);
+	public static String javaName(String path) {
+		return CaseFormat.LOWER_HYPHEN.converterTo(CaseFormat.UPPER_CAMEL).convert(
+			path.replace('+', '-').replace('.', '-')
+		);
 	}
 
-	public static String javaName(String classPrefix, DTOs.GenAPIModule module) {
-		return javaName(classPrefix, module.getPath());
+	public static String javaName(DTOs.GenAPIModule module) {
+		return javaName(module.getPath());
 	}
 }

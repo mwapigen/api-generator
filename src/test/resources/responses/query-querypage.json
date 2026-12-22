@@ -16,7 +16,7 @@
         "timestamp": "2015-04-21T02:29:42Z",
         "ns": 0,
         "title": "Perennial veldtgrass",
-        "databaseResult": { "qc_type": "redirect" }
+        "databaseResult": { "qc_type": "redirect", "custom_column": 1 }
       }
     ]
   }

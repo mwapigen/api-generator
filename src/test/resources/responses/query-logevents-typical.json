@@ -1,0 +1,33 @@
+{
+  "logevents": [
+    {
+      "logid": 100,
+      "pageid": 0,
+      "logpage": 0,
+      "ns": 4,
+      "title": "Project:ATIOT",
+      "params": {
+        "other_ns": -1,
+        "other_title": "Special:Badtitle/ATIOT|invalid",
+        "elsewhere_ns": 0,
+        "elsewhere_title": "acme:ATIOT"
+      },
+      "type": "test",
+      "action": "test"
+    },
+    {
+      "logid": 101,
+      "pageid": 0,
+      "logpage": 0,
+      "ns": 0,
+      "title": "ATIOT Moved",
+      "params": {
+        "target_ns": 1,
+        "target_title": "Talk:ATIOT Target",
+        "suppressredirect": true
+      },
+      "type": "move",
+      "action": "move"
+    }
+  ]
+}

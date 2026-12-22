@@ -1,13 +1,15 @@
 package {{PACKAGE}}.action.responses;
 
-import {{PACKAGE}}.common.{{PREFIX}}ApiResponse;
+import {{PACKAGE}}.common.ApiResponse;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
+import {{PACKAGE}}.common.AnyJson;
+import {{PACKAGE}}.common.pageref.PageId;
+import {{PACKAGE}}.common.pageref.PageTitle;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -16,8 +18,8 @@ import lombok.ToString;
 /**
  * Response body of <a href="https://www.mediawiki.org/wiki/API:Query">action=query</a>.
  * It models the stable query envelope; the page/prop-specific data lives in
- * {@link {{PREFIX}}Page} and its nested types, and unknown props remain
- * available through {@link {{PREFIX}}AnyJson#get(String)}.
+ * {@link Page} and its nested types, and unknown props remain
+ * available through {@link AnyJson#get(String)}.
  *
  * <p>See <a href="https://github.com/wikimedia/mediawiki/blob/master/includes/Api/ApiQuery.php">includes/Api/ApiQuery.php</a>
  * and <a href="https://github.com/wikimedia/mediawiki/blob/master/includes/Api/ApiPageSet.php">includes/Api/ApiPageSet.php</a>.
@@ -26,37 +28,37 @@ import lombok.ToString;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}QueryResponse extends {{PREFIX}}AnyJson implements {{PREFIX}}ApiResponse {
+public class QueryResponse extends AnyJson implements ApiResponse {
 
-	private @Nullable List<{{PREFIX}}Page> pages;
+	private @Nullable List<Page> pages;
 	private @Nullable Map<String, String> tokens;
-	private @Nullable List<{{PREFIX}}User> allusers;
-	private @Nullable List<{{PREFIX}}LogEvent> logevents;
-	private @Nullable List<{{PREFIX}}RecentChange> recentchanges;
-	private @Nullable List<{{PREFIX}}Page> allpages;
-	private @Nullable List<{{PREFIX}}Page> imageusage;
-	private @Nullable {{PREFIX}}QueryPage querypage;
+	private @Nullable List<User> allusers;
+	private @Nullable List<LogEvent> logevents;
+	private @Nullable List<RecentChange> recentchanges;
+	private @Nullable List<Page> allpages;
+	private @Nullable List<Page> imageusage;
+	private @Nullable QueryPage querypage;
 
 	// title normalization / redirect resolution / language conversion
-	private @Nullable List<{{PREFIX}}Normalized> normalized;
-	private @Nullable List<{{PREFIX}}Redirect> redirects;
-	private @Nullable List<{{PREFIX}}Converted> converted;
-	private @Nullable List<{{PREFIX}}InterwikiTitle> interwiki;
-	private @Nullable List<{{PREFIX}}BadRevId> badrevids;
-	private @Nullable List<String> pageids;
+	private @Nullable List<Normalized> normalized;
+	private @Nullable List<Redirect> redirects;
+	private @Nullable List<Converted> converted;
+	private @Nullable List<InterwikiTitle> interwiki;
+	private @Nullable List<BadRevId> badrevids;
+	private @Nullable List<PageId> pageids;
 
 	/** {@code list=querypage} wrapper; the special page columns are per-page. */
 	@Getter
 	@Setter
 	@EqualsAndHashCode(callSuper = true)
 	@ToString(callSuper = true)
-	public static class {{PREFIX}}QueryPage extends {{PREFIX}}AnyJson {
+	public static class QueryPage extends AnyJson {
 		private @Nullable String name;
 		private @Nullable Boolean disabled;
 		private @Nullable Boolean cached;
 		private @Nullable Instant cachedtimestamp;
 		private @Nullable Integer maxresults;
-		private @Nullable List<{{PREFIX}}Page> results;
+		private @Nullable List<Page> results;
 	}
 
 	/** maps the title as requested to the normalized title */
@@ -64,9 +66,9 @@ public class {{PREFIX}}QueryResponse extends {{PREFIX}}AnyJson implements {{PREF
 	@Setter
 	@ToString
 	@EqualsAndHashCode
-	public static class {{PREFIX}}Normalized {
-		private @Nullable String from;
-		private @Nullable String to;
+	public static class Normalized {
+		private PageTitle from;
+		private PageTitle to;
 		private @Nullable Boolean fromencoded;
 	}
 
@@ -75,9 +77,9 @@ public class {{PREFIX}}QueryResponse extends {{PREFIX}}AnyJson implements {{PREF
 	@Setter
 	@ToString
 	@EqualsAndHashCode
-	public static class {{PREFIX}}Redirect {
-		private @Nullable String from;
-		private @Nullable String to;
+	public static class Redirect {
+		private PageTitle from;
+		private PageTitle to;
 		private @Nullable String tofragment;
 		private @Nullable String tointerwiki;
 	}
@@ -87,9 +89,9 @@ public class {{PREFIX}}QueryResponse extends {{PREFIX}}AnyJson implements {{PREF
 	@Setter
 	@ToString
 	@EqualsAndHashCode
-	public static class {{PREFIX}}Converted {
-		private @Nullable String from;
-		private @Nullable String to;
+	public static class Converted {
+		private PageTitle from;
+		private PageTitle to;
 	}
 
 	/** one interwiki title from the request */
@@ -97,10 +99,10 @@ public class {{PREFIX}}QueryResponse extends {{PREFIX}}AnyJson implements {{PREF
 	@Setter
 	@ToString
 	@EqualsAndHashCode
-	public static class {{PREFIX}}InterwikiTitle {
-		private @Nullable String title;
-		private @Nullable String iw;
-		private @Nullable String url;
+	public static class InterwikiTitle {
+		private PageTitle title;
+		private String iw;
+		private String url;
 	}
 
 	/** a revid that could not be found */
@@ -108,8 +110,8 @@ public class {{PREFIX}}QueryResponse extends {{PREFIX}}AnyJson implements {{PREF
 	@Setter
 	@ToString
 	@EqualsAndHashCode
-	public static class {{PREFIX}}BadRevId {
-		private @Nullable Long revid;
-		private @Nullable Boolean missing;
+	public static class BadRevId {
+		private Long revid;
+		private Boolean missing;
 	}
 }

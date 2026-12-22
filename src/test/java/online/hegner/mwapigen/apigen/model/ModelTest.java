@@ -230,17 +230,17 @@ class ModelTest {
 	void javaNameDerivation() {
 		var m = new GenAPIModule();
 		m.setPath("query+categorymembers");
-		// prefix AAPI → AAPIQueryCategorymembers
-		assertEquals("AAPIQueryCategorymembers", APIModule.javaName("AAPI", m));
+		// prefix  → QueryCategorymembers
+		assertEquals("QueryCategorymembers", APIModule.javaName(m));
 		m.setPath("main");
-		assertEquals("AAPIMain", APIModule.javaName("AAPI", m));
+		assertEquals("Main", APIModule.javaName(m));
 	}
 
 	@Test
 	void javaNameUsesPrefix() {
 		var m = new GenAPIModule();
 		m.setPath("parse");
-		assertEquals("MWParse", APIModule.javaName("MW", m));
+		assertEquals("Parse", APIModule.javaName(m));
 	}
 
 	@Test
@@ -279,18 +279,18 @@ class ModelTest {
 			param("prop", GenAPIParameterType.ENUM, List.of("text", "langlinks")),
 			param("onlypst", GenAPIParameterType.BOOLEAN, null));
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 
 		assertEquals(new LinkedHashSet<>(List.of(new WikiName("PF"), new WikiName("SF"))),
 			api.getSupportedWikis());
-		assertEquals("AAPIParse", api.getJavaName());
+		assertEquals("Parse", api.getJavaName());
 		assertEquals("parse", api.getPath());
 
 		var prop = api.getParameters().stream()
 			.filter(p -> p.getRawName().equals("prop")).findFirst().orElseThrow();
-		assertEquals("AAPIParseProp", prop.getJavaType());
+		assertEquals("ParseProp", prop.getJavaType());
 		assertEquals(Set.of(new WikiName("PF"), new WikiName("SF")), prop.getSupportedWikis());
 		// enum values unioned, sorted by raw value (determinism)
 		assertEquals(List.of("langlinks", "text", "wikitext"),
@@ -308,7 +308,7 @@ class ModelTest {
 		var sfMod = module("query+xyz",
 			param("dir", GenAPIParameterType.STRING, null));
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 
@@ -325,7 +325,7 @@ class ModelTest {
 			param("plimit", GenAPIParameterType.INTEGER, null));
 		sfMod.getParameters().getFirst().setMulti(true);
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 
@@ -344,7 +344,7 @@ class ModelTest {
 			.filter(p -> p.getName().equals("legacy")).findFirst().orElseThrow()
 			.setDeprecated(true);
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 
@@ -353,7 +353,7 @@ class ModelTest {
 
 		// now deprecate "fresh" on PF only: it must survive, supported on SF only
 		pfMod.getParameters().getFirst().setDeprecated(true);
-		var api2 = APIModule.create("AAPI",
+		var api2 = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 		var fresh = api2.getParameters().stream()
@@ -369,7 +369,7 @@ class ModelTest {
 			param("show", GenAPIParameterType.ENUM, List.of("a", "b", "c")));
 		sfMod.getParameters().getFirst().setDeprecatedvalues(List.of("b"));
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 
@@ -389,7 +389,7 @@ class ModelTest {
 		pfMod.getParameters().getFirst().setDeprecatedvalues(List.of("b"));
 		sfMod.getParameters().getFirst().setDeprecatedvalues(List.of("c"));
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 
@@ -402,7 +402,7 @@ class ModelTest {
 		var pfMod = module("query+d",
 			param("v", GenAPIParameterType.ENUM, List.of("a", "A")));
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 
@@ -423,7 +423,7 @@ class ModelTest {
 		pfMod.getParameters().get(1).setTokentype(
 			DTOs.GenAPIParameter.GenAPITokenType.CSRF);
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 
@@ -440,7 +440,7 @@ class ModelTest {
 			param("accontinue", GenAPIParameterType.STRING, null),
 			param("acfrom", GenAPIParameterType.STRING, null));
 		// prefixed names don't match the literal "continue"/"limit" → no extraction
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		assertNull(api.getResultContinueParam());
@@ -449,7 +449,7 @@ class ModelTest {
 		var mod2 = module("query+allcategories",
 			param("limit", GenAPIParameterType.LIMIT, null),
 			param("continue", GenAPIParameterType.STRING, null));
-		var api2 = APIModule.create("AAPI",
+		var api2 = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod2)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		assertEquals("continue", api2.getResultContinueParam().getRawName());
@@ -465,7 +465,7 @@ class ModelTest {
 		var mod = module("query+allimages",
 			param("limit", GenAPIParameterType.LIMIT, null),
 			param("from", GenAPIParameterType.TIMESTAMP, null));
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		assertEquals("from", api.getResultContinueParam().getRawName());
@@ -473,7 +473,7 @@ class ModelTest {
 		var mod2 = module("query+allimages",
 			param("limit", GenAPIParameterType.LIMIT, null),
 			param("offset", GenAPIParameterType.STRING, null));
-		var api2 = APIModule.create("AAPI",
+		var api2 = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod2)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		assertEquals("offset", api2.getResultContinueParam().getRawName());
@@ -486,12 +486,12 @@ class ModelTest {
 			param("pageid", GenAPIParameterType.INTEGER, null),
 			param("text", GenAPIParameterType.TEXT, null));
 
-		var api = APIModule.create("MW",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 
 		assertNotNull(api.getPageSetter());
-		assertEquals("MWParse", api.getJavaName());
+		assertEquals("Parse", api.getJavaName());
 		assertEquals(new APIModule.PageSetter("pageid", "page", false, false), api.getPageSetter());
 		// page/pageid params removed from the list
 		assertTrue(api.getParameters().stream().noneMatch(p -> p.getRawName().equals("page")));
@@ -507,7 +507,7 @@ class ModelTest {
 		sfMod.setDescription(null);
 		sfMod.setMustbeposted(true);
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, pfMod, sf, sfMod)),
 			APIInfo.create(List.of(pf, sf), List.of(siteinfo(null), siteinfo(null))));
 
@@ -536,13 +536,13 @@ class ModelTest {
 		var revisionsMod = module("query+revisions");
 		revisionsMod.setPrefix("rv");
 
-		var query = APIModule.create("AAPI",
+		var query = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, queryMod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
-		var info = APIModule.create("AAPI",
+		var info = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, infoMod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
-		var revisions = APIModule.create("AAPI",
+		var revisions = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, revisionsMod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 
@@ -554,9 +554,9 @@ class ModelTest {
 
 		var prop = query.getParameters().getFirst();
 		assertTrue(prop.isSubmodule());
-		assertEquals("AAPIQueryPropModule", prop.getJavaModuleType());
-		assertEquals("AAPIQueryPropSubmodule", prop.getJavaSubmoduleType());
-		assertEquals("AAPIQueryProp", prop.getJavaType());
+		assertEquals("QueryPropModule", prop.getJavaModuleType());
+		assertEquals("QueryPropSubmodule", prop.getJavaSubmoduleType());
+		assertEquals("QueryProp", prop.getJavaType());
 
 		var values = new LinkedHashMap<String, APIEnumValue>();
 		prop.getEnumValues().forEach(v -> values.put(v.getValue(), v));
@@ -575,10 +575,10 @@ class ModelTest {
 		submodules.put("deprecatedthing", "query+deprecatedthing");
 		queryMod.getParameters().getFirst().setSubmodules(submodules);
 
-		var query = APIModule.create("AAPI",
+		var query = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, queryMod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
-		var info = APIModule.create("AAPI",
+		var info = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, module("query+info"))),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 
@@ -599,7 +599,7 @@ class ModelTest {
 		mod.getParameters().getFirst().setMulti(true);
 		mod.getParameters().getFirst().setHighmax(500L);
 
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		var p = api.getParameters().getFirst();
@@ -619,7 +619,7 @@ class ModelTest {
 	@Test
 	void getJsonValueSingle() {
 		var mod = module("query+xyz", param("pageid", GenAPIParameterType.INTEGER, null));
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		assertEquals("p.toString()", api.getParameters().getFirst().getJsonValue("p"));
@@ -629,12 +629,12 @@ class ModelTest {
 	void enumJavaTypeUsesModuleJavaNamePlusCapitalizedParam() {
 		var mod = module("query+xyz",
 			param("show", GenAPIParameterType.ENUM, List.of("minor", "!minor")));
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		var p = api.getParameters().getFirst();
-		assertEquals("AAPIQueryXyzShow", p.getJavaType());
-		assertEquals("AAPIQueryXyzShow", p.getJavaValueType());
+		assertEquals("QueryXyzShow", p.getJavaType());
+		assertEquals("QueryXyzShow", p.getJavaValueType());
 		assertTrue(p.requiresEnum());
 		// values are sorted by raw string: "!minor" sorts before "minor"
 		assertEquals("NOT_MINOR", p.getEnumValues().get(0).getSafeName());
@@ -646,12 +646,12 @@ class ModelTest {
 		var mod = module("query+xyz",
 			param("namespace", GenAPIParameterType.NAMESPACE, null),
 			param("group", GenAPIParameterType.GROUP, null));
-		var api = APIModule.create("AAPI",
+		var api = APIModule.create(
 			new LinkedHashMap<>(Map.of(pf, mod)),
 			APIInfo.create(List.of(pf), List.of(siteinfo(null))));
 		// parameters are sorted by raw name: "group" < "namespace"; the shared
 		// siteinfo enums are prefixed like every generated class
-		assertEquals("AAPIUserGroup", api.getParameters().get(0).getJavaType());
-		assertEquals("AAPINS", api.getParameters().get(1).getJavaType());
+		assertEquals("UserGroup", api.getParameters().get(0).getJavaType());
+		assertEquals("NS", api.getParameters().get(1).getJavaType());
 	}
 }

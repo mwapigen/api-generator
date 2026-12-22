@@ -1,7 +1,7 @@
 @import online.hegner.mwapigen.apigen.model.APIInfo
 @import java.util.List
 
-@args(APIInfo info, String pkg, String prefix)
+@args(APIInfo info, String pkg)
 
 package @(pkg).common;
 
@@ -12,30 +12,32 @@ import lombok.RequiredArgsConstructor;
 import lombok.Getter;
 import org.jspecify.annotations.Nullable;
 
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import @(pkg).@(prefix)Site;
+import java.util.function.Function;
+import @(pkg).Site;
 
 @@Getter
 @@RequiredArgsConstructor
-public enum @(prefix)NS {
+public enum NS {
 	@for((it,ns):info.getNamespaces()) {
 		@ns.getJavaName()(
 			@ns.getId(),
 			@ns.isTalk(),
 			"@ns.getPrefix()",
 			"@ns.getLabel()",
-			@if(ns.getAlternativeLabels() != null) {new EnumMap<>(Map.ofEntries(
-				@for((i,en):ns.getAlternativeLabels().entrySet()) {Map.entry(@(prefix)Site.@en.getKey().name(), "@en.getValue()")@if(!i.last()){,}}
-			))}else{null},
-			@if(ns.getAlternativePrefixes() != null) {new EnumMap<>(Map.ofEntries(
-				@for((i,en):ns.getAlternativePrefixes().entrySet()) {Map.entry(@(prefix)Site.@en.getKey().name(), "@en.getValue()")@if(!i.last()){,}}
-			))}else{null}
+			@if(ns.getId() == 4) {Site::getProjectNamespace} else if(ns.getId() == 5) {Site::getProjectTalkNamespace} else if(ns.getAlternativeLabels() != null) {site -> switch(site) {
+				@for(en:ns.getAlternativeLabels().entrySet()) {case Site.@en.getKey().name() -> "@en.getValue()";}
+				default -> null;
+			}} else {null},
+			@if(ns.getId() == 4) {Site::getProjectNamespacePrefix} else if(ns.getId() == 5) {Site::getProjectTalkNamespacePrefix} else if(ns.getAlternativePrefixes() != null) {site -> switch(site) {
+				@for(en:ns.getAlternativePrefixes().entrySet()) {case Site.@en.getKey().name() -> "@en.getValue()";}
+				default -> null;
+			}} else {null}
 		)@if(it.last()){;}else{,}}
 
-	private static final Map<String, @(prefix)NS> BY_NAME = new HashMap<>();
+	private static final Map<String, NS> BY_NAME = new HashMap<>();
 
 	static {
 		for(var ns : values())
@@ -43,8 +45,17 @@ public enum @(prefix)NS {
 		for(var ns : values()) {
 			if(ns.alternativeLabels == null)
 				continue;
-			for(var alt : ns.alternativeLabels.values())
-				BY_NAME.putIfAbsent(alt.toLowerCase(Locale.ROOT), ns);
+			for(var site : Site.values()) {
+				var alt = ns.alternativeLabels.apply(site);
+				if(alt != null)
+					BY_NAME.putIfAbsent(alt.toLowerCase(Locale.ROOT), ns);
+			}
+		}
+		@if(info.getNamespaces().stream().anyMatch(n -> n.getId() == 4)) {
+		BY_NAME.putIfAbsent("project", fromId(4));
+		}
+		@if(info.getNamespaces().stream().anyMatch(n -> n.getId() == 5)) {
+		BY_NAME.putIfAbsent("project talk", fromId(5));
 		}
 	}
 
@@ -52,8 +63,8 @@ public enum @(prefix)NS {
 	private final boolean talk;
 	private final String prefix;
 	private final String label;
-	private final @@Nullable EnumMap<@(prefix)Site, String> alternativeLabels;
-	private final @@Nullable EnumMap<@(prefix)Site, String> alternativePrefixes;
+	private final @@Nullable Function<Site, String> alternativeLabels;
+	private final @@Nullable Function<Site, String> alternativePrefixes;
 
 	@@JsonValue
 	public int getJsonValue() {
@@ -61,7 +72,7 @@ public enum @(prefix)NS {
 	}
 
 	@@JsonCreator
-	public static @@Nullable @(prefix)NS fromJson(int id) {
+	public static @@Nullable NS fromJson(int id) {
 		try {
 			return fromId(id);
 		} catch(IllegalArgumentException e) {
@@ -71,7 +82,7 @@ public enum @(prefix)NS {
 		}
 	}
 
-	public static @(prefix)NS fromId(int id) {
+	public static NS fromId(int id) {
 		return switch(id) {
 			@for(ns:info.getNamespaces()) {
 				case @ns.getId() -> @ns.getJavaName();}
@@ -79,15 +90,15 @@ public enum @(prefix)NS {
 		};
 	}
 
-	public static @(prefix)NS fromName(String name) {
-		@(prefix)NS result = fromNameOrNull(name);
+	public static NS fromName(String name) {
+		NS result = fromNameOrNull(name);
 		if(result == null) {
 			throw new IllegalArgumentException("Unknown namespace name "+name);
 		}
 		return result;
 	}
 
-	public static @@Nullable @(prefix)NS fromNameOrNull(String name) {
+	public static @@Nullable NS fromNameOrNull(String name) {
 		if(name == null)
 			return null;
 		return BY_NAME.get(name.strip().toLowerCase(Locale.ROOT));

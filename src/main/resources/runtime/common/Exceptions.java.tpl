@@ -7,42 +7,63 @@ import lombok.RequiredArgsConstructor;
 import lombok.experimental.StandardException;
 import org.jspecify.annotations.Nullable;
 
-public class {{PREFIX}}Exceptions {
+/**
+ * Exception types shared by the generated API clients.
+ */
+public class Exceptions {
 
+	/**
+	 * Thrown when a response fails model validation.
+	 */
 	@Getter
 	@RequiredArgsConstructor
-	public static class {{PREFIX}}ValidationException extends {{PREFIX}}ApiRuntimeException {
-		private final {{PREFIX}}ApiResponse failed;
+	public static class ValidationException extends ApiRuntimeException {
+		private final ApiResponse failed;
 
-		public {{PREFIX}}ValidationException(String message, {{PREFIX}}ApiResponse failed) {
+		/**
+		 * Creates a validation exception for the failed response.
+		 */
+		public ValidationException(String message, ApiResponse failed) {
 			super("Failed validation: "+message+" on:\n"+failed);
 			this.failed = failed;
 		}
 	}
 
+	/**
+	 * Checked API failure caused by an error response or parsing problem.
+	 */
 	@Getter
 	@StandardException
-	public static class {{PREFIX}}ApiException extends java.io.IOException {
-		private @Nullable {{PREFIX}}ApiMessage apiError;
+	public static class ApiException extends java.io.IOException {
+		private @Nullable ApiMessage apiError;
 	}
 
+	/**
+	 * Thrown when a requested page does not exist.
+	 */
 	@Getter
 	@StandardException
-	public static class {{PREFIX}}MissingPageException extends {{PREFIX}}ApiException {
+	public static class MissingPageException extends ApiException {
 	}
 
 
+	/**
+	 * Unchecked wrapper for API/client runtime failures.
+	 */
 	@StandardException
-	public static class {{PREFIX}}ApiRuntimeException extends RuntimeException {}
+	public static class ApiRuntimeException extends RuntimeException {}
 
-	public static {{PREFIX}}ApiException from({{PREFIX}}ApiMessage error) {
+	/**
+	 * Creates a checked API exception from an API error message.
+	 */
+	public static ApiException from(ApiMessage error) {
 		var rawCode = error.getCode();
 		var rawText = error.getText();
 		var code = rawCode == null ? "" : rawCode;
 		var text = rawText == null ? "" : rawText;
-		{{PREFIX}}ApiException e = switch(code) {
-			case "missingtitle" -> new {{PREFIX}}MissingPageException(text);
-			default -> new {{PREFIX}}ApiException(code+": "+text);
+		ApiException e = switch(code) {
+			case "missingtitle" -> new MissingPageException(text);
+			default -> new ApiException(code+": "+text);
 		};
 		e.apiError = error;
 		return e;

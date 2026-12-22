@@ -1,6 +1,6 @@
 package {{PACKAGE}}.action.responses;
 
-import {{PACKAGE}}.common.{{PREFIX}}ApiResponse;
+import {{PACKAGE}}.common.ApiResponse;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
@@ -8,10 +8,9 @@ import java.time.Instant;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 
-import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
-import {{PACKAGE}}.common.{{PREFIX}}ContainsPageRef;
-import {{PACKAGE}}.common.{{PREFIX}}Exceptions;
-import {{PACKAGE}}.common.{{PREFIX}}PageRef;
+import {{PACKAGE}}.common.AnyJson;
+import {{PACKAGE}}.common.Exceptions;
+import {{PACKAGE}}.common.pageref.PageRefFull;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -27,17 +26,20 @@ import lombok.ToString;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}EditResponse extends {{PREFIX}}AnyJson implements {{PREFIX}}ApiResponse, {{PREFIX}}ContainsPageRef {
+public class EditResponse extends AnyJson implements ApiResponse {
 
-	public enum {{PREFIX}}Result {
+	/**
+	 * Possible outcomes of an edit request.
+	 */
+	public enum Result {
 		Success,
 		Failure
 	}
 
-	private @Nullable {{PREFIX}}Result result;
+	private Result result;
 	@JsonUnwrapped
-	private @Nullable {{PREFIX}}PageRef page;
-	private @Nullable String contentmodel;
+	private PageRefFull page;
+	private String contentmodel;
 	private @Nullable Long oldrevid;
 	private @Nullable Long newrevid;
 	private @Nullable Instant newtimestamp;
@@ -50,15 +52,12 @@ public class {{PREFIX}}EditResponse extends {{PREFIX}}AnyJson implements {{PREFI
 	private @Nullable Boolean tempusercreated;
 	private @Nullable String tempusercreatedredirect;
 
+	/** {@inheritDoc} */
 	@Override
 	public void validate() {
-		if(result != {{PREFIX}}Result.Success) {
-			throw new {{PREFIX}}Exceptions.{{PREFIX}}ValidationException("Unsuccessful edit", this);
+		if(result != Result.Success) {
+			throw new Exceptions.ValidationException("Unsuccessful edit", this);
 		}
 	}
 
-	@Override
-	public @Nullable {{PREFIX}}PageRef toPageRef() {
-		return page;
-	}
 }

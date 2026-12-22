@@ -26,16 +26,16 @@ class ProjectWriterTest {
 	private Config.WikiEntry sf = new Config.WikiEntry("SF", "https://starfinderwiki.com");
 
 	private Config cfg = new Config("testwiki", "testwiki-api",
-		"online.hegner.mwapigen", "online.hegner.mwapigen.testwiki", "MW", "testwiki-api",
+		"online.hegner.mwapigen", "online.hegner.mwapigen.testwiki", "testwiki-api",
 		List.of(pf, sf));
 
 	// ---- pure static helpers --------------------------------------------
 
 	@Test
 	void substitutesTokens() {
-		var out = ProjectWriter.substitute("package {{PACKAGE}}; class {{PREFIX}}Query {}",
-			"com.example.client", "MW");
-		assertEquals("package com.example.client; class MWQuery {}", out);
+		var out = ProjectWriter.substitute("package {{PACKAGE}}; class Query {}",
+			"com.example.client");
+		assertEquals("package com.example.client; class Query {}", out);
 	}
 
 	@Test
@@ -108,6 +108,21 @@ class ProjectWriterTest {
 	}
 
 	@Test
+	void writesChangelog(@TempDir Path tmp) throws IOException {
+		var outDir = tmp.resolve("client");
+		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
+		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+
+		var generated = Files.readString(outDir.resolve("CHANGELOG.md"));
+		assertTrue(generated.startsWith("# Changelog"),
+			"generated CHANGELOG must start with the heading");
+		assertTrue(generated.contains("## [" + Config.GENERATOR_VERSION + "]"),
+			"CHANGELOG must have a section for the current pom version");
+		assertEquals(Files.readString(Path.of("CHANGELOG.md")), generated,
+			"generated CHANGELOG must match the repository CHANGELOG");
+	}
+
+	@Test
 	void writesCompleteProject(@TempDir Path tmp) throws IOException {
 		var outDir = tmp.resolve("client");
 		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
@@ -118,9 +133,9 @@ class ProjectWriterTest {
 		var queryInfoPerWiki = new LinkedHashMap<Config.WikiEntry, GenAPIModule>();
 		queryInfoPerWiki.put(pf, queryInfo);
 		queryInfoPerWiki.put(sf, module("query+info"));
-		modules.put("query+info", APIModule.create("MW", queryInfoPerWiki, info));
+		modules.put("query+info", APIModule.create(queryInfoPerWiki, info));
 		var allSites = module("query+all", param("foo", GenAPIParameterType.STRING, List.of()));
-		modules.put("query+all", APIModule.create("MW", perWikiBoth(allSites), info));
+		modules.put("query+all", APIModule.create(perWikiBoth(allSites), info));
 
 		new ProjectWriter().write(cfg, outDir, "20261210", info, modules);
 
@@ -151,64 +166,69 @@ class ProjectWriterTest {
 			"publish workflow must not generate an ephemeral signing key");
 		assertFalse(workflow.contains("pull_request"));
 		// runtime classes: substituted, not formatted
-		var client = Files.readString(pkgDir.resolve("MWMediaWikiClient.java"));
+		var client = Files.readString(pkgDir.resolve("MediaWikiClient.java"));
 		assertTrue(client.startsWith("package online.hegner.mwapigen.testwiki;"));
 		assertFalse(client.contains("{{"));
-		var executor = Files.readString(pkgDir.resolve("action/MWActionExecutor.java"));
+		var executor = Files.readString(pkgDir.resolve("action/ActionExecutor.java"));
 		assertTrue(executor.contains("transport.execute"),
 			"executors must delegate retries to the pluggable strategy");
 		assertTrue(executor.contains("PageCache pageCache"),
 			"executors must accept a configurable page cache");
-		// all 45 runtime templates at their expected locations
-		for (var rel : List.of("MWMediaWikiClient.java",
-			"action/MWActionClient.java", "action/MWActionExecutor.java",
-			"action/common/MWActionExceptions.java", "action/common/MWJsonMerge.java",
-			"action/common/MWModule.java", "action/common/MWSubmodule.java",
-			"action/common/MWTokenModule.java",
-			"action/responses/MWCategory.java", "action/responses/MWContinuableResponse.java",
-			"action/responses/MWDeleteResponse.java", "action/responses/MWEditResponse.java",
-			"action/responses/MWImageInfo.java", "action/responses/MWLogEvent.java",
-			"action/responses/MWPage.java", "action/responses/MWParseResponse.java",
-			"action/responses/MWProtection.java", "action/responses/MWQueryResponse.java",
-			"action/responses/MWRecentChange.java", "action/responses/MWRevision.java",
-			"action/responses/MWUploadResponse.java", "action/responses/MWUser.java",
-			"action/responses/MWUserrightsResponse.java", "action/responses/MWWrappedResponse.java",
-			"common/MWAnyJson.java", "common/MWApiMessage.java", "common/MWApiResponse.java",
-			"common/MWContainsPageRef.java", "common/MWExceptions.java",
-			"common/MWHttpTransport.java", "common/MWPageCache.java",
-			"common/MWPageIdResolver.java", "common/MWPageRef.java",
-			"common/MWPageRefCreator.java",
-			"common/MWPageTitle.java", "common/MWRetry.java", "common/MWRetryStrategy.java",
-			"rest/MWRestAction.java", "rest/MWRestClient.java",
-			"rest/MWRestException.java", "rest/MWRestExecutor.java",
-			"rest/MWRestRequestContext.java", "rest/MWRestResponseContext.java",
-			"rest/MWRestUnsupportedOperationException.java", "rest/MWRestUri.java"))
+		// all 51 runtime templates at their expected locations
+		for (var rel : List.of("MediaWikiClient.java",
+			"action/ActionClient.java", "action/ActionExecutor.java",
+			"action/common/ActionExceptions.java", "action/common/JsonMerge.java",
+			"action/common/Module.java", "action/common/Submodule.java",
+			"action/common/TokenModule.java",
+			"action/responses/Category.java", "action/responses/ContinuableResponse.java",
+			"action/responses/DeleteResponse.java", "action/responses/EditResponse.java",
+			"action/responses/ImageInfo.java", "action/responses/LogEvent.java",
+			"action/responses/Page.java", "action/responses/ParseResponse.java",
+			"action/responses/Protection.java", "action/responses/QueryResponse.java",
+			"action/responses/RecentChange.java", "action/responses/Revision.java",
+			"action/responses/UploadResponse.java", "action/responses/User.java",
+			"action/responses/UserrightsResponse.java", "action/responses/WrappedResponse.java",
+			"common/AnyJson.java", "common/ApiMessage.java", "common/ApiResponse.java",
+			"common/Exceptions.java", "common/HttpTransport.java",
+			"common/Retry.java", "common/RetryStrategy.java",
+			"common/pageref/MWTitle.java", "common/pageref/MWTitleImpl.java",
+			"common/pageref/PageCache.java",
+			"common/pageref/PageId.java", "common/pageref/PageIdImpl.java",
+			"common/pageref/PageIdResolver.java", "common/pageref/PageRef.java",
+			"common/pageref/PageRefFull.java",
+			"common/pageref/PageRefFullImpl.java", "common/pageref/MWRef.java",
+			"common/pageref/PageTitle.java",
+			"common/pageref/PageTitleImpl.java",
+			"rest/RestAction.java", "rest/RestClient.java",
+			"rest/RestException.java", "rest/RestExecutor.java",
+			"rest/RestRequestContext.java", "rest/RestResponseContext.java",
+			"rest/RestUnsupportedOperationException.java", "rest/RestUri.java"))
 			assertTrue(Files.exists(pkgDir.resolve(rel)), "missing runtime file " + rel);
-		var pageRef = Files.readString(pkgDir.resolve("common/MWPageRef.java"));
-		assertTrue(pageRef.startsWith("package online.hegner.mwapigen.testwiki.common;"));
+		var pageRef = Files.readString(pkgDir.resolve("common/pageref/PageRef.java"));
+		assertTrue(pageRef.startsWith("package online.hegner.mwapigen.testwiki.common.pageref;"));
 		assertFalse(pageRef.contains("{{"));
 		// generated enums and modules
 		assertEquals("package online.hegner.mwapigen.testwiki;",
-			Files.readString(pkgDir.resolve("MWSite.java")).lines().findFirst().orElse(""));
-		assertTrue(Files.readString(pkgDir.resolve("common/MWNS.java"))
+			Files.readString(pkgDir.resolve("Site.java")).lines().findFirst().orElse(""));
+		assertTrue(Files.readString(pkgDir.resolve("common/NS.java"))
 			.startsWith("package online.hegner.mwapigen.testwiki.common;"));
-		assertTrue(Files.exists(pkgDir.resolve("common/MWInterwiki.java")));
-		assertTrue(Files.exists(pkgDir.resolve("common/MWUserGroup.java")));
-		var module = Files.readString(pkgDir.resolve("action/modules/MWQueryInfo.java"));
+		assertTrue(Files.exists(pkgDir.resolve("common/Interwiki.java")));
+		assertTrue(Files.exists(pkgDir.resolve("common/UserGroup.java")));
+		var module = Files.readString(pkgDir.resolve("action/modules/QueryInfo.java"));
 		assertTrue(module.startsWith("package online.hegner.mwapigen.testwiki.action.modules;"));
 		assertFalse(module.contains("{{"));
-		assertTrue(module.contains("ctx.checkSupported(\"file\", MWSite.PF)"),
+		assertTrue(module.contains("ctx.checkSupported(\"file\", Site.PF)"),
 			"selected parameters must be validated against the site:\n" + module);
 		assertTrue(module.contains("var __supported = __value_prop.getSupportedSites();")
 			&& module.contains("ctx.checkSupported(\"prop\", __supported)"),
 			"selected enum values must be validated against the site:\n" + module);
 		assertTrue(module.contains("ctx.addFileParameter(\"file\""),
 			"binary upload parameters must use multipart form data");
-		var allSitesModule = Files.readString(pkgDir.resolve("action/modules/MWQueryAll.java"));
+		var allSitesModule = Files.readString(pkgDir.resolve("action/modules/QueryAll.java"));
 		assertFalse(allSitesModule.contains("checkSupported"),
 			"parameters supported on every module site must not emit checkSupported calls");
 		// enum parameter of the module
-		var enumSrc = Files.readString(pkgDir.resolve("action/parameters/MWQueryInfoProp.java"));
+		var enumSrc = Files.readString(pkgDir.resolve("action/parameters/QueryInfoProp.java"));
 		assertTrue(enumSrc.startsWith("package online.hegner.mwapigen.testwiki.action.parameters;"));
 		// README
 		var readme = Files.readString(outDir.resolve("README.md"));
@@ -216,20 +236,22 @@ class ProjectWriterTest {
 			"README must start with the heading (leading newline stripped)");
 		assertTrue(readme.contains("online.hegner.mwapigen:testwiki-api:"));
 		assertTrue(readme.contains("| PF | https://pathfinderwiki.com |"));
-		assertTrue(readme.contains("new MWMediaWikiClient(MWSite.PF, \"MyBot\", accessToken)"));
+		assertTrue(readme.contains("new MediaWikiClient(Site.PF, accessToken)"));
+		assertFalse(readme.contains("new MediaWikiClient(Site.PF, \"MyBot\""));
 		assertTrue(readme.contains("UnsupportedModuleException"));
 		assertTrue(Files.exists(outDir.resolve("lombok.config")));
 		assertTrue(Files.exists(pkgDir.resolve("package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("common/package-info.java")));
+		assertTrue(Files.exists(pkgDir.resolve("common/pageref/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/common/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/responses/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/modules/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/parameters/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("rest/package-info.java")));
-		// total file count: 45 runtime + Site + 3 siteinfo enums + 2 modules
-		// + its param enum + 8 package-info files
-		assertEquals(60, countFiles(outDir, "src/main/java"));
+		// total file count: 51 runtime + Site + 3 siteinfo enums + 2 modules
+		// + its param enum + 9 package-info files
+		assertEquals(67, countFiles(outDir, "src/main/java"));
 	}
 
 	@Test
@@ -251,16 +273,22 @@ class ProjectWriterTest {
 	}
 
 	@Test
-	void namespaceAliasesUseMapOfEntries(@TempDir Path tmp) throws IOException {
+	void namespaceAliasesUseFunctions(@TempDir Path tmp) throws IOException {
 		var outDir = tmp.resolve("client");
 		var info = APIInfo.create(cfg.wikis(),
 			List.of(siteinfo("pfwiki.com", "Project"), siteinfo("sfwiki.com", "Wikipedia")));
 		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
 
 		var ns = Files.readString(outDir.resolve(
-			"src/main/java/online/hegner/mwapigen/testwiki/common/MWNS.java"));
-		assertTrue(ns.contains("Map.ofEntries("),
-			"namespace aliases must not be limited by Map.of's ten-pair arity");
+			"src/main/java/online/hegner/mwapigen/testwiki/common/NS.java"));
+		assertTrue(ns.contains("Function<Site, String>"),
+			"namespace aliases should use Function<Site, String>");
+		assertTrue(ns.contains("Site::getProjectNamespace"),
+			"project namespace alias should use a method reference");
+		var site = Files.readString(outDir.resolve(
+			"src/main/java/online/hegner/mwapigen/testwiki/Site.java"));
+		assertTrue(site.contains("\"Project\""), site);
+		assertTrue(site.contains("\"Project talk\""), site);
 	}
 
 	// ---- helpers ---------------------------------------------------------

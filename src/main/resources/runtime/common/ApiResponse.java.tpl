@@ -5,7 +5,10 @@ package {{PACKAGE}}.common;
  * after deserialization; the executor calls {@link #validate()} exactly once,
  * after continuation batches have been merged.
  */
-public interface {{PREFIX}}ApiResponse {
+public interface ApiResponse {
 
+	/**
+	 * Validates this response and throws on invalid data.
+	 */
 	public default void validate() {}
 }

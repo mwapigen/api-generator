@@ -18,6 +18,7 @@ import com.google.googlejavaformat.java.Formatter;
 import com.google.googlejavaformat.java.FormatterException;
 import com.google.googlejavaformat.java.JavaFormatterOptions;
 
+import io.github.classgraph.ClassGraph;
 import online.hegner.mwapigen.apigen.Config;
 import online.hegner.mwapigen.apigen.model.APIModule;
 import online.hegner.mwapigen.apigen.model.APIInfo;
@@ -48,8 +49,7 @@ import lombok.extern.slf4j.Slf4j;
  * <ul>
  * <li>resources are loaded from the classpath instead of relative file
  * paths, so the writer works from the shaded jar as well as from the build
- * directory; the runtime template list is a hardcoded manifest because
- * classpath directories cannot be listed portably;</li>
+ * directory; runtime templates are discovered with ClassGraph;</li>
  * <li>the generated pom keeps only the dependencies the client needs
  * (jackson, httpclient5, lombok, commons-lang3, slf4j) with versions
  * resolved from the generator pom at generator build time, so Dependabot
@@ -61,62 +61,22 @@ import lombok.extern.slf4j.Slf4j;
 public class ProjectWriter {
 
 	/**
-	 * Manifest of the runtime templates under {@code src/main/resources/runtime}.
-	 * Classpath directories cannot be listed portably, and the set of runtime
-	 * files is stable, so the list is hardcoded; it only changes when the
-	 * runtime templates themselves change.
+	 * Runtime templates under {@code src/main/resources/runtime}, discovered
+	 * from the classpath and returned in deterministic path order.
 	 */
-	public static final List<String> RUNTIME_TEMPLATES = List.of(
-		"runtime/MediaWikiClient.java.tpl",
-		"runtime/action/ActionClient.java.tpl",
-		"runtime/action/ActionExecutor.java.tpl",
-		"runtime/action/common/ActionExceptions.java.tpl",
-		"runtime/action/common/JsonMerge.java.tpl",
-		"runtime/action/common/Module.java.tpl",
-		"runtime/action/common/Submodule.java.tpl",
-		"runtime/action/common/TokenModule.java.tpl",
-		"runtime/action/responses/Category.java.tpl",
-		"runtime/action/responses/ContinuableResponse.java.tpl",
-		"runtime/action/responses/DeleteResponse.java.tpl",
-		"runtime/action/responses/EditResponse.java.tpl",
-		"runtime/action/responses/ImageInfo.java.tpl",
-		"runtime/action/responses/LogEvent.java.tpl",
-		"runtime/action/responses/Page.java.tpl",
-		"runtime/action/responses/ParseResponse.java.tpl",
-		"runtime/action/responses/Protection.java.tpl",
-		"runtime/action/responses/QueryResponse.java.tpl",
-		"runtime/action/responses/RecentChange.java.tpl",
-		"runtime/action/responses/Revision.java.tpl",
-		"runtime/action/responses/UploadResponse.java.tpl",
-		"runtime/action/responses/User.java.tpl",
-		"runtime/action/responses/UserrightsResponse.java.tpl",
-		"runtime/action/responses/WrappedResponse.java.tpl",
-		"runtime/common/AnyJson.java.tpl",
-		"runtime/common/ApiMessage.java.tpl",
-		"runtime/common/ApiResponse.java.tpl",
-		"runtime/common/ContainsPageRef.java.tpl",
-		"runtime/common/Exceptions.java.tpl",
-		"runtime/common/HttpTransport.java.tpl",
-		"runtime/common/PageCache.java.tpl",
-		"runtime/common/PageIdResolver.java.tpl",
-		"runtime/common/PageRef.java.tpl",
-		"runtime/common/PageRefCreator.java.tpl",
-		"runtime/common/PageTitle.java.tpl",
-		"runtime/common/Retry.java.tpl",
-		"runtime/common/RetryStrategy.java.tpl",
-		"runtime/rest/RestAction.java.tpl",
-		"runtime/rest/RestClient.java.tpl",
-		"runtime/rest/RestException.java.tpl",
-		"runtime/rest/RestExecutor.java.tpl",
-		"runtime/rest/RestRequestContext.java.tpl",
-		"runtime/rest/RestResponseContext.java.tpl",
-		"runtime/rest/RestUnsupportedOperationException.java.tpl",
-		"runtime/rest/RestUri.java.tpl"
-	);
+	public static List<String> runtimeTemplates() {
+		try (var scan = new ClassGraph().acceptPaths("runtime").scan()) {
+			return scan.getAllResources().getPaths().stream()
+				.filter(path -> path.startsWith("runtime/") && path.endsWith(".java.tpl"))
+				.distinct()
+				.sorted()
+				.toList();
+		}
+	}
 
-	/** replaces the runtime template tokens {{PACKAGE}} and {{PREFIX}} */
-	public static String substitute(String content, String pkg, String prefix) {
-		return content.replace("{{PACKAGE}}", pkg).replace("{{PREFIX}}", prefix);
+	/** replaces the runtime template token {{PACKAGE}} */
+	public static String substitute(String content, String pkg) {
+		return content.replace("{{PACKAGE}}", pkg);
 	}
 
 	/** formats Java source with google-java-format (AOSP, tabs); passthrough on failure */
@@ -179,6 +139,9 @@ public class ProjectWriter {
 		Files.writeString(outDir.resolve("LICENSE"),
 			readResource("/templates/LICENSE"));
 
+		Files.writeString(outDir.resolve("CHANGELOG.md"),
+			readResource("/templates/CHANGELOG.md"));
+
 		var workflowsDir = outDir.resolve(".github/workflows");
 		Files.createDirectories(workflowsDir);
 		Files.writeString(workflowsDir.resolve("publish.yml"),
@@ -199,26 +162,22 @@ public class ProjectWriter {
 		// static runtime classes: substituted, NOT formatted (pre-formatted).
 		// The resource subdirectories map 1:1 to the output packages
 		// (common/, responses/); ApiExecutor and MediaWikiClient land in the
-		// root package next to the generated Site enum. Every class name is
-		// <classPrefix><Base>, so the prefix goes on the output file name.
-		var prefix = cfg.classPrefix();
-		for (var tpl : RUNTIME_TEMPLATES) {
+		// root package next to the generated Site enum.
+		for (var tpl : runtimeTemplates()) {
 			var rel = tpl.substring("runtime/".length()).replace(".tpl", "");
-			var slash = rel.lastIndexOf('/');
-			var target = pkgDir.resolve(
-				rel.substring(0, slash + 1) + prefix + rel.substring(slash + 1));
+			var target = pkgDir.resolve(rel);
 			Files.createDirectories(target.getParent());
-			Files.writeString(target,
-				substitute(readResource("/" + tpl), pkg, prefix));
+			Files.writeString(target, substitute(readResource("/" + tpl), pkg));
 		}
 
 		// generated enums and modules: rendered + formatted. The templates
 		// take the ROOT package and emit their own package declarations
 		// (modules in <pkg>.modules, parameter enums in <pkg>.parameters,
-		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>) and prefix
-		// every class name with the classPrefix.
+		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>).
 		var commonDir = pkgDir.resolve("common/");
 		Files.createDirectories(commonDir);
+		var pageRefDir = commonDir.resolve("pageref/");
+		Files.createDirectories(pageRefDir);
 		var actionDir = pkgDir.resolve("action/");
 		var actionCommonDir = actionDir.resolve("common/");
 		var actionParamsDir = actionDir.resolve("parameters/");
@@ -235,7 +194,7 @@ public class ProjectWriter {
 		// genuinely optional values.
 		var restDir = pkgDir.resolve("rest/");
 		Files.createDirectories(restDir);
-		for (var dir : List.of(pkgDir, commonDir, actionDir, actionCommonDir,
+		for (var dir : List.of(pkgDir, commonDir, pageRefDir, actionDir, actionCommonDir,
 				actionParamsDir, actionModulesDir, actionResponsesDir, restDir)) {
 			var rel = pkgDir.relativize(dir).toString().replace('\\', '.');
 			var pkgName = rel.isEmpty() ? pkg : pkg + "." + rel.replace('/', '.');
@@ -248,14 +207,14 @@ public class ProjectWriter {
 				""".formatted(pkgName));
 		}
 
-		writeFormatted(commonDir.resolve(prefix + "NS.java"),
-			GenNS.template(info, pkg, prefix));
-		writeFormatted(commonDir.resolve(prefix + "Interwiki.java"),
-			GenInterwiki.template(info, pkg, prefix));
-		writeFormatted(commonDir.resolve(prefix + "UserGroup.java"),
-			GenUserGroup.template(info, pkg, prefix));
-		writeFormatted(pkgDir.resolve(prefix + "Site.java"),
-			GenSite.template(cfg, pkg));
+		writeFormatted(commonDir.resolve("NS.java"),
+			GenNS.template(info, pkg));
+		writeFormatted(commonDir.resolve("Interwiki.java"),
+			GenInterwiki.template(info, pkg));
+		writeFormatted(commonDir.resolve("UserGroup.java"),
+			GenUserGroup.template(info, pkg));
+		writeFormatted(pkgDir.resolve("Site.java"),
+			GenSite.template(cfg, info, pkg));
 
 		// sorted module paths for deterministic output (Part 2 hardens this,
 		// but the writer does it right from the start)
@@ -303,11 +262,11 @@ public class ProjectWriter {
 						continue;
 					var restModelDir = pkgDir.resolve("rest/models/" + modelSuffix.replace('.', '/') + "/");
 					writeFormatted(restModelDir.resolve(model.getName() + ".java"),
-						GenRestModel.template(model, pkg, prefix));
+						GenRestModel.template(model, pkg));
 				}
 				for (var op : rm.getOperations())
 					writeFormatted(restEndpointDir.resolve(op.getClassName() + ".java"),
-						GenRestOperation.template(cfg, op, pkg, prefix));
+						GenRestOperation.template(cfg, op, pkg));
 			}
 		}
 

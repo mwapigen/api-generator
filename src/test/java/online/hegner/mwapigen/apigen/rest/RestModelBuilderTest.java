@@ -43,7 +43,7 @@ class RestModelBuilderTest {
 	}
 
 	private static Config cfg(List<String> groups) {
-		return new Config("test", "test-api", "example.test", "test.client", "MW", "test-api",
+		return new Config("test", "test-api", "example.test", "test.client", "test-api",
 			List.of(new Config.WikiEntry("EN", "https://example.test")),
 			new Config.RestConfig(groups));
 	}
@@ -65,24 +65,24 @@ class RestModelBuilderTest {
 		assertEquals(8, ops.size());
 
 		var get = ops.get("getV1PageByTitle");
-		assertEquals("MWGetPageByTitle", get.getClassName());
+		assertEquals("GetPageByTitle", get.getClassName());
 		assertEquals("/v1/page/{title}", get.getPath());
 		assertEquals(Method.GET, get.getMethod());
 		assertEquals("String", get.getPathParams().getFirst().getJavaType());
 		assertEquals("redirect", get.getQueryParams().getFirst().getRawName());
 		assertEquals("acceptLanguage", get.getHeaderParams().getFirst().getJavaName());
 		assertEquals(RestResponse.Kind.JSON_OBJECT, get.getResponse().getKind());
-		assertEquals("MWPage", get.getResponse().getJavaType());
+		assertEquals("Page", get.getResponse().getJavaType());
 
 		var put = ops.get("putV1PageByTitle");
 		assertEquals(RestBody.Kind.JSON, put.getBody().getKind());
 		assertTrue(put.getBody().isRequired());
-		assertEquals("MWPutPageByTitleRequest", put.getBody().getJavaType());
+		assertEquals("PutPageByTitleRequest", put.getBody().getJavaType());
 		assertTrue(put.getHeaderParams().isEmpty(), "Content-Type header is derived from the body");
 
 		var search = ops.get("getV1SearchPage");
 		assertEquals(RestResponse.Kind.JSON_OBJECT, search.getResponse().getKind());
-		assertEquals("MWGetSearchPageResponse", search.getResponse().getJavaType());
+		assertEquals("GetSearchPageResponse", search.getResponse().getJavaType());
 		var q = search.getQueryParams().stream().filter(p -> p.getRawName().equals("q")).findFirst().orElseThrow();
 		assertTrue(q.isRequired());
 
@@ -105,16 +105,26 @@ class RestModelBuilderTest {
 		var core = module(model, "");
 		var modelNames = core.getModels().stream().map(RestModelClass::getName).collect(Collectors.toSet());
 		assertTrue(modelNames.containsAll(Set.of(
-			"MWPage", "MWPageLatest", "MWPageLicense",
-			"MWPutPageByTitleRequest", "MWPutPageByTitleRequestLatest",
-			"MWPostPageRequest", "MWGetSearchPageResponse",
-			"MWGetSearchPageResponsePagesItem", "MWGetPageByTitleLintResponseItem")), modelNames.toString());
-		var page = core.getModels().stream().filter(m -> m.getName().equals("MWPage")).findFirst().orElseThrow();
+			"Page", "PageLatest", "PageLicense",
+			"PutPageByTitleRequest", "PutPageByTitleRequestLatest",
+			"PostPageRequest", "GetSearchPageResponse",
+			"GetSearchPageResponsePagesItem", "GetPageByTitleLintResponseItem")), modelNames.toString());
+		var page = core.getModels().stream().filter(m -> m.getName().equals("Page")).findFirst().orElseThrow();
 		var latest = page.getFields().stream().filter(f -> f.getRawName().equals("latest")).findFirst().orElseThrow();
-		assertEquals("MWPageLatest", latest.getJavaType());
-		var timestamp = core.getModels().stream().filter(m -> m.getName().equals("MWPageLatest")).findFirst().orElseThrow()
+		assertEquals("PageLatest", latest.getJavaType());
+		var pageId = page.getFields().stream().filter(f -> f.getRawName().equals("id")).findFirst().orElseThrow();
+		assertEquals("PageId", pageId.getJavaType());
+		var pageTitle = page.getFields().stream().filter(f -> f.getRawName().equals("title")).findFirst().orElseThrow();
+		assertEquals("PageTitle", pageTitle.getJavaType());
+		var postRequest = core.getModels().stream().filter(m -> m.getName().equals("PostPageRequest")).findFirst().orElseThrow();
+		var requestTitle = postRequest.getFields().stream().filter(f -> f.getRawName().equals("title")).findFirst().orElseThrow();
+		assertEquals("MWRef", requestTitle.getJavaType());
+		var timestamp = core.getModels().stream().filter(m -> m.getName().equals("PageLatest")).findFirst().orElseThrow()
 			.getFields().stream().filter(f -> f.getRawName().equals("timestamp")).findFirst().orElseThrow();
 		assertEquals("Instant", timestamp.getJavaType());
+		var license = core.getModels().stream().filter(m -> m.getName().equals("PageLicense")).findFirst().orElseThrow();
+		var licenseTitle = license.getFields().stream().filter(f -> f.getRawName().equals("title")).findFirst().orElseThrow();
+		assertEquals("String", licenseTitle.getJavaType(), "license title is not a page title");
 	}
 
 	@Test
@@ -159,7 +169,7 @@ class RestModelBuilderTest {
 		assertEquals("extension.v0", ext.getPackageSuffix());
 		assertEquals("/extension/v0", ext.getBase());
 		var op = ext.getOperations().getFirst();
-		assertEquals("MWGetEventRegistration", op.getClassName());
+		assertEquals("GetEventRegistration", op.getClassName());
 		assertEquals("/extension/v0", op.getBase());
 		assertEquals("/event_registration/{id}", op.getPath());
 	}
@@ -182,11 +192,11 @@ class RestModelBuilderTest {
 		var info = APIInfo.create(cfg.wikis(), List.of(result));
 		new ProjectWriter().write(cfg, tmp.resolve("client"), "20261210", info, Map.of(), model);
 		var pkgDir = tmp.resolve("client/src/main/java/test/client");
-		assertTrue(Files.exists(pkgDir.resolve("rest/endpoints/core/MWGetPageByTitle.java")));
-		assertTrue(Files.exists(pkgDir.resolve("rest/models/core/MWPage.java")));
+		assertTrue(Files.exists(pkgDir.resolve("rest/endpoints/core/GetPageByTitle.java")));
+		assertTrue(Files.exists(pkgDir.resolve("rest/models/core/Page.java")));
 		assertTrue(Files.exists(pkgDir.resolve("rest/endpoints/core/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("rest/models/core/package-info.java")));
-		var endpoint = Files.readString(pkgDir.resolve("rest/endpoints/core/MWGetPageByTitle.java"));
+		var endpoint = Files.readString(pkgDir.resolve("rest/endpoints/core/GetPageByTitle.java"));
 		assertTrue(endpoint.startsWith("package test.client.rest.endpoints.core;"));
 	}
 
@@ -271,7 +281,7 @@ class RestModelBuilderTest {
 			}
 			throw new IllegalArgumentException("No REST fixture for " + url);
 		};
-		var cfg = new Config("test", "test-api", "example.test", "test.client", "", "test-api",
+		var cfg = new Config("test", "test-api", "example.test", "test.client", "test-api",
 			List.of(new Config.WikiEntry("EN", "https://example.test")),
 			new Config.RestConfig(List.of("default")));
 		var model = new RestModelBuilder(cfg, source).build();
@@ -312,7 +322,7 @@ class RestModelBuilderTest {
 		assertTrue(licenseSource.startsWith("package test.client.rest.models.common;"));
 		var responseSource = Files.readString(pkgDir.resolve("rest/models/core/GetFirstResponse.java"));
 		assertTrue(responseSource.contains("import test.client.rest.models.common.*;"), responseSource);
-		assertTrue(responseSource.contains("private @Nullable License license;"), responseSource);
+		assertTrue(responseSource.contains("private License license;"), responseSource);
 	}
 
 	@Test
@@ -368,7 +378,7 @@ class RestModelBuilderTest {
 			}
 			throw new IllegalArgumentException("No REST fixture for " + url);
 		};
-		var cfg = new Config("test", "test-api", "example.test", "test.client", "", "test-api",
+		var cfg = new Config("test", "test-api", "example.test", "test.client", "test-api",
 			List.of(new Config.WikiEntry("EN", "https://example.test")),
 			new Config.RestConfig(List.of("default")));
 		var names = new RestModelBuilder(cfg, source).build().getModules().getFirst().getModels()
@@ -379,7 +389,7 @@ class RestModelBuilderTest {
 
 	@Test
 	void emptyModelWhenRestDisabled() {
-		var cfg = new Config("test", "test-api", "example.test", "test.client", "MW", "test-api",
+		var cfg = new Config("test", "test-api", "example.test", "test.client", "test-api",
 			List.of(new Config.WikiEntry("EN", "https://example.test")));
 		assertTrue(new RestModelBuilder(cfg, new RestSource()).build().getModules().isEmpty());
 	}

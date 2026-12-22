@@ -1,15 +1,21 @@
 package {{PACKAGE}}.rest;
 
-import {{PACKAGE}}.{{PREFIX}}Site;
-import {{PACKAGE}}.common.{{PREFIX}}Exceptions.{{PREFIX}}ApiRuntimeException;
+import {{PACKAGE}}.Site;
+import {{PACKAGE}}.common.Exceptions.ApiRuntimeException;
 import lombok.Getter;
 
+/**
+ * Thrown when a REST operation is not supported on the target site.
+ */
 @Getter
-public class {{PREFIX}}RestUnsupportedOperationException extends {{PREFIX}}ApiRuntimeException {
+public class RestUnsupportedOperationException extends ApiRuntimeException {
 	private final String operation;
-	private final {{PREFIX}}Site site;
+	private final Site site;
 
-	public {{PREFIX}}RestUnsupportedOperationException(String operation, {{PREFIX}}Site site) {
+	/**
+	 * Creates an unsupported-operation exception.
+	 */
+	public RestUnsupportedOperationException(String operation, Site site) {
 		super("REST operation "+operation+" is not supported by site "+site);
 		this.operation = operation;
 		this.site = site;

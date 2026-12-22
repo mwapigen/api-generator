@@ -45,13 +45,13 @@ public final class RestNaming {
 		return method.toLowerCase(Locale.ROOT) + path.replaceAll("[^A-Za-z0-9]+", "_");
 	}
 
-	public static String operationClassName(String prefix, String operationId) {
+	public static String operationClassName(String operationId) {
 		var cleaned = operationId.replaceFirst("(?i)^(get|post|put|patch|delete)V\\d+", "$1");
-		return prefix + classify(cleaned, "Operation");
+		return classify(cleaned, "Operation");
 	}
 
-	public static String modelClassName(String prefix, String raw) {
-		return prefix + classify(raw, "Model");
+	public static String modelClassName(String raw) {
+		return classify(raw, "Model");
 	}
 
 	private static String classify(String raw, String fallback) {

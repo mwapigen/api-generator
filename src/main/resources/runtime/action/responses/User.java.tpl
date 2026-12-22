@@ -5,7 +5,7 @@ import org.jspecify.annotations.Nullable;
 import java.time.Instant;
 import java.util.List;
 
-import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
+import {{PACKAGE}}.common.AnyJson;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -21,7 +21,7 @@ import tools.jackson.databind.JsonNode;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}User extends {{PREFIX}}AnyJson {
+public class User extends AnyJson {
 
 	private @Nullable Long userid;
 	private @Nullable String name;

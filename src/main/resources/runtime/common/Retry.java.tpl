@@ -9,14 +9,24 @@ import lombok.experimental.StandardException;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
+/**
+ * Retry strategy configuration and execution helpers.
+ */
 @Slf4j
-public class {{PREFIX}}Retry {
+public class Retry {
 
+	/**
+	 * Default maximum number of attempts.
+	 */
 	public static final int DEFAULT_MAX_ATTEMPTS = 10;
+	/**
+	 * Default delay between attempts in seconds.
+	 */
 	public static final int DEFAULT_DELAY_SECONDS = 30;
 
 	/** the default policy: up to ten attempts with a fixed delay */
-	public static final {{PREFIX}}RetryStrategy DEFAULT = new {{PREFIX}}RetryStrategy() {
+	public static final RetryStrategy DEFAULT = new RetryStrategy() {
+		/** {@inheritDoc} */
 		@Override
 		public <T> @Nullable T execute(Callable<T> action, Consumer<RetryContext> onFailure) {
 			return times(action, DEFAULT_MAX_ATTEMPTS, DEFAULT_DELAY_SECONDS, onFailure);
@@ -24,8 +34,9 @@ public class {{PREFIX}}Retry {
 	};
 
 	/** a policy with the given attempt count and fixed delay */
-	public static {{PREFIX}}RetryStrategy of(int n, int delaySeconds) {
-		return new {{PREFIX}}RetryStrategy() {
+	public static RetryStrategy of(int n, int delaySeconds) {
+		return new RetryStrategy() {
+			/** {@inheritDoc} */
 			@Override
 			public <T> @Nullable T execute(Callable<T> action, Consumer<RetryContext> onFailure) {
 				return times(action, n, delaySeconds, onFailure);
@@ -33,6 +44,9 @@ public class {{PREFIX}}Retry {
 		};
 	}
 
+	/**
+	 * Executes an action up to {@code n} times with a fixed delay.
+	 */
 	public static <T> @Nullable T times(Callable<T> function, int n, int delaySeconds, Consumer<RetryContext> onFailure) {
 		int run = 0;
 		@Nullable RetryException exception = null;
@@ -70,9 +84,15 @@ public class {{PREFIX}}Retry {
 		}
 	}
 
+	/**
+	 * Thrown when all retry attempts are exhausted.
+	 */
 	@StandardException
 	public static class RetryException extends RuntimeException {}
 
+	/**
+	 * Per-attempt retry context passed to failure callbacks.
+	 */
 	@Data
 	@AllArgsConstructor
 	public static class RetryContext {

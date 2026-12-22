@@ -11,11 +11,14 @@ import tools.jackson.databind.node.ObjectNode;
  * {@code query.pages} is merged by page id (or title for missing pages) so a
  * generator restart cannot create duplicate page entries.
  */
-public final class {{PREFIX}}JsonMerge {
+public final class JsonMerge {
 
-	private {{PREFIX}}JsonMerge() {
+	private JsonMerge() {
 	}
 
+	/**
+	 * Structurally merges two JSON response batches.
+	 */
 	public static @Nullable JsonNode merge(@Nullable JsonNode left, @Nullable JsonNode right) {
 		if(left == null || left.isNull() || left.isMissingNode())
 			return right == null || right.isNull() || right.isMissingNode() ? null : right.deepCopy();

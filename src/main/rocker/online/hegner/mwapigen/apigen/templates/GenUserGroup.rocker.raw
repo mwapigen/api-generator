@@ -1,7 +1,7 @@
 @import online.hegner.mwapigen.apigen.model.APIInfo
 @import java.util.List
 
-@args(APIInfo info, String pkg, String prefix)
+@args(APIInfo info, String pkg)
 
 package @(pkg).common;
 
@@ -10,11 +10,11 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 import lombok.RequiredArgsConstructor;
 import lombok.Getter;
-import @(pkg).@(prefix)Site;
+import @(pkg).Site;
 
 @@Getter
 @@RequiredArgsConstructor
-public enum @(prefix)UserGroup {
+public enum UserGroup {
 	@for((it,iw):info.getUsergroups()) {
 		@iw.getJavaName()(
 			"@iw.getWikiName()"
@@ -29,7 +29,7 @@ public enum @(prefix)UserGroup {
 	}
 
 	@@JsonCreator
-	public static @(prefix)UserGroup fromJson(String name) {
+	public static UserGroup fromJson(String name) {
 		for(var value : values()) {
 			if(value.getName().equals(name))
 				return value;

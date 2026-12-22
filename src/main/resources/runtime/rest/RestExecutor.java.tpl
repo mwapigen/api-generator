@@ -12,29 +12,35 @@ import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 import org.jspecify.annotations.Nullable;
 
-import {{PACKAGE}}.{{PREFIX}}Site;
-import {{PACKAGE}}.common.{{PREFIX}}HttpTransport;
-import {{PACKAGE}}.common.{{PREFIX}}Retry.RetryException;
+import {{PACKAGE}}.Site;
+import {{PACKAGE}}.common.HttpTransport;
+import {{PACKAGE}}.common.Retry.RetryException;
 import lombok.SneakyThrows;
 import tools.jackson.databind.JsonNode;
 
 /** Executes generated typed REST actions over the shared HTTP transport. */
-public class {{PREFIX}}RestExecutor {
+public class RestExecutor {
 
-	private final {{PREFIX}}HttpTransport transport;
-	private final {{PREFIX}}Site site;
+	private final HttpTransport transport;
+	private final Site site;
 
-	public {{PREFIX}}RestExecutor({{PREFIX}}HttpTransport transport) {
+	/**
+	 * Creates a REST executor over the given transport.
+	 */
+	public RestExecutor(HttpTransport transport) {
 		this.transport = transport;
 		this.site = transport.site();
 	}
 
+	/**
+	 * Executes the given action using this retry policy.
+	 */
 	@SneakyThrows
-	public <T> @Nullable T execute({{PREFIX}}RestAction<T> action) {
+	public <T> @Nullable T execute(RestAction<T> action) {
 		if(!action.supportedSites().contains(site))
-			throw new {{PREFIX}}RestUnsupportedOperationException(action.operation(), site);
+			throw new RestUnsupportedOperationException(action.operation(), site);
 
-		var ctx = new {{PREFIX}}RestRequestContext(action.pathTemplate());
+		var ctx = new RestRequestContext(action.pathTemplate());
 		action.configure(ctx);
 
 		var base = action.base();
@@ -50,9 +56,9 @@ public class {{PREFIX}}RestExecutor {
 		for(var entry : ctx.query().entrySet()) {
 			for(var value : entry.getValue()) {
 				url.append(separator)
-					.append({{PREFIX}}RestUri.encodeQuery(entry.getKey()))
+					.append(RestUri.encodeQuery(entry.getKey()))
 					.append('=')
-					.append({{PREFIX}}RestUri.encodeQuery(value));
+					.append(RestUri.encodeQuery(value));
 				separator = '&';
 			}
 		}
@@ -81,22 +87,22 @@ public class {{PREFIX}}RestExecutor {
 			for(var field : ctx.formFields()) {
 				if(!form.isEmpty())
 					form.append('&');
-				form.append({{PREFIX}}RestUri.encodeQuery(field.name()))
+				form.append(RestUri.encodeQuery(field.name()))
 					.append('=')
-					.append({{PREFIX}}RestUri.encodeQuery(field.value()));
+					.append(RestUri.encodeQuery(field.value()));
 			}
 			builder.setEntity(form.toString(), ContentType.APPLICATION_FORM_URLENCODED);
 		}
 
-		Callable<{{PREFIX}}RestResponseContext> act = () -> {
+		Callable<RestResponseContext> act = () -> {
 			var completeRequest = builder.build();
-			HttpClientResponseHandler<{{PREFIX}}RestResponseContext> handler = resp -> {
+			HttpClientResponseHandler<RestResponseContext> handler = resp -> {
 				var entity = resp.getEntity();
 				byte[] body = entity == null ? new byte[0] : EntityUtils.toByteArray(entity);
 				@Nullable String contentType = entity == null ? null : entity.getContentType();
 				if(resp.getCode() >= 400)
 					throw error(resp.getCode(), body);
-				return new {{PREFIX}}RestResponseContext(resp.getCode(), contentType, body, transport.json());
+				return new RestResponseContext(resp.getCode(), contentType, body, transport.json());
 			};
 			return transport.send(completeRequest, handler);
 		};
@@ -104,7 +110,7 @@ public class {{PREFIX}}RestExecutor {
 		try {
 			var result = transport.execute(act, retryCtx -> {
 				var exception = retryCtx.getException();
-				if(exception instanceof {{PREFIX}}RestException rest) {
+				if(exception instanceof RestException rest) {
 					if(rest.getStatus() != 429 && rest.getStatus() < 500)
 						retryCtx.setRetry(false);
 				}
@@ -113,7 +119,7 @@ public class {{PREFIX}}RestExecutor {
 				}
 			});
 			if(result == null)
-				throw new {{PREFIX}}RestException(0, null, "REST returned no response", null);
+				throw new RestException(0, null, "REST returned no response", null);
 			return action.decode(result);
 		} catch(RetryException e) {
 			var cause = e.getCause();
@@ -123,7 +129,7 @@ public class {{PREFIX}}RestExecutor {
 		}
 	}
 
-	private {{PREFIX}}RestException error(int status, byte[] body) {
+	private RestException error(int status, byte[] body) {
 		var text = new String(body, StandardCharsets.UTF_8);
 		@Nullable String errorKey = null;
 		@Nullable String message = null;
@@ -147,6 +153,6 @@ public class {{PREFIX}}RestExecutor {
 		String msg = message;
 		if(msg == null || msg.isBlank())
 			msg = "HTTP "+status;
-		return new {{PREFIX}}RestException(status, errorKey, msg, text);
+		return new RestException(status, errorKey, msg, text);
 	}
 }

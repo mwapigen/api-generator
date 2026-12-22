@@ -17,11 +17,11 @@ class ConfigTest {
 		assertEquals("testwiki-api", c.artifactId());
 		assertEquals("online.hegner.mwapigen", c.groupId());
 		assertEquals("online.hegner.mwapigen.testwiki", c.pkg());
-		assertEquals("", c.classPrefix());
 		assertEquals("testwiki-api", c.repo());
 		assertEquals(2, c.wikis().size());
 		assertEquals("PF", c.wikis().get(0).name());
 		assertEquals("https://pathfinderwiki.com", c.wikis().get(0).url());
+		assertEquals("https://pathfinderwiki.com", c.wikis().get(0).baseURL());
 		assertEquals("https://pathfinderwiki.com/w/api.php", c.wikis().get(0).actionURL());
 		assertEquals("https://pathfinderwiki.com/w/rest.php", c.wikis().get(0).restURL());
 	}
@@ -47,6 +47,7 @@ class ConfigTest {
 	@Test
 	void wikiEntrySupportsCustomPathsAndDefaults() {
 		var defaults = new Config.WikiEntry("EN", "https://example.test/");
+		assertEquals("https://example.test", defaults.baseURL());
 		assertEquals("https://example.test/w/api.php", defaults.actionURL());
 		assertEquals("https://example.test/w/rest.php", defaults.restURL());
 		assertEquals("https://example.test/w/rest.php/specs/v0/discovery", defaults.restDiscoveryURL());

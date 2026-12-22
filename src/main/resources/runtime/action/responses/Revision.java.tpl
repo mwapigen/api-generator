@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
+import {{PACKAGE}}.common.AnyJson;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -20,7 +20,7 @@ import lombok.ToString;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}Revision extends {{PREFIX}}AnyJson {
+public class Revision extends AnyJson {
 
 	private @Nullable Long revid;
 	private @Nullable Long parentid;
@@ -40,17 +40,20 @@ public class {{PREFIX}}Revision extends {{PREFIX}}AnyJson {
 	private @Nullable String comment;
 	private @Nullable List<String> tags;
 	private @Nullable List<String> roles;
-	private @Nullable Map<String, {{PREFIX}}Slot> slots;
+	private @Nullable Map<String, Slot> slots;
 
 	/** deprecated pre-MCR content fields, still returned by some installs */
 	private @Nullable String content;
 	private @Nullable String contentformat;
 
+	/**
+	 * One revision content slot.
+	 */
 	@Getter
 	@Setter
 	@EqualsAndHashCode(callSuper = true)
 	@ToString(callSuper = true)
-	public static class {{PREFIX}}Slot extends {{PREFIX}}AnyJson {
+	public static class Slot extends AnyJson {
 		private @Nullable String contentmodel;
 		private @Nullable String contentformat;
 		private @Nullable String content;

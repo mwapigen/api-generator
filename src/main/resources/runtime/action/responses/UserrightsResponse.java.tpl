@@ -1,11 +1,11 @@
 package {{PACKAGE}}.action.responses;
 
-import {{PACKAGE}}.common.{{PREFIX}}ApiResponse;
+import {{PACKAGE}}.common.ApiResponse;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 
-import {{PACKAGE}}.common.{{PREFIX}}AnyJson;
+import {{PACKAGE}}.common.AnyJson;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,7 +19,7 @@ import lombok.ToString;
 @Setter
 @EqualsAndHashCode(callSuper = true)
 @ToString(callSuper = true)
-public class {{PREFIX}}UserrightsResponse extends {{PREFIX}}AnyJson implements {{PREFIX}}ApiResponse {
+public class UserrightsResponse extends AnyJson implements ApiResponse {
 
 	private @Nullable String user;
 	private @Nullable Long userid;
