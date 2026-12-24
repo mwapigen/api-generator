@@ -20,6 +20,17 @@ required by google-java-format. `--cache-dir` caches API responses by URL
 hash to speed up repeated runs during development; `--skip-compile-check`
 skips the post-generation `mvn clean compile` of the generated client.
 
+## Available clients
+
+Generated client repositories:
+
+- [ttrpghistory-api](https://github.com/mwapigen/ttrpghistory-api) — PathfinderWiki and StarfinderWiki
+- [wikipedia-api](https://github.com/mwapigen/wikipedia-api) — English Wikipedia, English Wiktionary, German Wikipedia, French Wikipedia, Wikimedia Commons, Wikidata, Meta-Wiki, and MediaWiki.org
+
+If you need a client for a specific wiki that is not covered yet, please
+[create an issue](https://github.com/mwapigen/api-generator/issues) describing
+the wiki and the APIs you need.
+
 ## REST API generation
 
 Each wiki entry has a base `url` and optional paths; defaults are
