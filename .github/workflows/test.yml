@@ -29,17 +29,17 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .cache/api
-          key: mwapi-ttrpghistory-${{ hashFiles('configs/**', 'pom.xml') }}
+          key: mwapi-test-${{ hashFiles('src/test/resources/config-valid.yaml', 'pom.xml') }}
           restore-keys: |
-            mwapi-ttrpghistory-
+            mwapi-test-
 
-      - name: Generate ttrpghistory
+      - name: Generate test client
         run: |
           java -jar target/api-generator-*.jar \
-            --config configs/ttrpghistory.yaml \
-            --out target/generated/ttrpghistory \
+            --config src/test/resources/config-valid.yaml \
+            --out target/generated/testwiki \
             --cache-dir .cache/api \
             --skip-compile-check
 
-      - name: Compile and test ttrpghistory
-        run: mvn -B -f target/generated/ttrpghistory/pom.xml clean test
+      - name: Compile and test test client
+        run: mvn -B -f target/generated/testwiki/pom.xml clean test

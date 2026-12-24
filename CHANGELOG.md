@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   REST-only `rest` packages.
 - Improved REST model naming and common-model merging.
 - Updated generator dependencies and build configuration.
+- Moved client configuration and regeneration triggers into the client
+  repositories. Generated clients now include a weekly/manual
+  `.github/workflows/regenerate.yml` that pulls the latest generator,
+  preserves the client-owned `config.yaml`, pushes using `GITHUB_TOKEN`, and
+  dispatches publishing explicitly; the generator no longer owns client
+  configs or starts client pipelines.
 
 ## [0.1.0] - 2026-12-16
 

@@ -31,7 +31,7 @@ class DeterminismTest {
 	void twoRunsAreByteIdentical(@TempDir Path a, @TempDir Path b) throws Exception {
 		var jar = Path.of(System.getProperty("generator.jar", "target/api-generator-1.0.0.jar"));
 		Assumptions.assumeTrue(Files.exists(jar), "shaded jar missing - run mvn -B package first");
-		var cfg = Path.of("configs", "ttrpghistory.yaml");
+		var cfg = Path.of("src", "test", "resources", "config-valid.yaml");
 		Assumptions.assumeTrue(Files.exists(cfg), "config not found - run from the project root");
 
 		runGenerator(jar, cfg, a);

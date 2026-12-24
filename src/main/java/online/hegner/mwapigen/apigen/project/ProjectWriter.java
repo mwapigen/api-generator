@@ -146,6 +146,8 @@ public class ProjectWriter {
 		Files.createDirectories(workflowsDir);
 		Files.writeString(workflowsDir.resolve("publish.yml"),
 			readResource("/templates/publish.yml.tpl"));
+		Files.writeString(workflowsDir.resolve("regenerate.yml"),
+			readResource("/templates/regenerate.yml.tpl"));
 
 		// Let Lombok copy JSpecify nullness annotations from fields to the
 		// getters/setters/constructor parameters it generates.

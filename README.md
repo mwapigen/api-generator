@@ -1,18 +1,18 @@
 # mediawiki-api-generator
 
 Generates standalone Maven client libraries for MediaWiki APIs from a YAML
-config listing the wikis to cover (`configs/*.yaml`). One run fetches
-paraminfo/siteinfo from every configured wiki, merges them into a single
-typed Action API client, optionally generates typed REST API endpoints from
-OpenAPI specs discovered through a discovery endpoint, and writes a complete
-Maven project — per-site module support is enforced at runtime via
-`supportedSites()`. Design doc:
+config listing the wikis to cover. Each client repository keeps its own
+`config.yaml`. One run fetches paraminfo/siteinfo from every configured wiki,
+merges them into a single typed Action API client, optionally generates typed
+REST API endpoints from OpenAPI specs discovered through a discovery endpoint,
+and writes a complete Maven project — per-site module support is enforced at
+runtime via `supportedSites()`. Design doc:
 `docs/superpowers/specs/2026-12-10-mediawiki-api-generator-design.md`.
 
 ```
 mvn -B clean package -DskipTests
 java -jar target/api-generator-*.jar \
-     --config configs/ttrpghistory.yaml --cache-dir .cache/api
+     --config path/to/config.yaml --cache-dir .cache/api
 ```
 
 The shaded jar's manifest supplies the `--add-opens/--add-exports` flags
@@ -74,24 +74,29 @@ Action-only.
 
 ## Client builds and releases
 
-`.github/workflows/test.yml` runs on every push. It compiles and tests the
-generator (`mvn verify`), generates `ttrpghistory`, and compiles and tests
-that generated client. It does not touch the client repositories.
+`.github/workflows/test.yml` in this repository runs on every push. It
+compiles and tests the generator (`mvn verify`), generates a test client from
+`src/test/resources/config-valid.yaml`, and compiles and tests that generated
+client. It does not touch the client repositories.
 
-`.github/workflows/regenerate.yml` runs weekly and on manual dispatch. It
-generates every `configs/*.yaml` client, compares the generated tree with
-the client repository's `main` branch ignoring the Maven version, and
-pushes a new commit and version tag only when the generated content
-changed. Client repositories are always `mwapigen/<artifactId>`.
+Each generated client repository owns its `config.yaml` and the generated
+`.github/workflows/regenerate.yml` pipeline. That workflow runs weekly on
+`main` and on manual dispatch. It checks out the latest
+`mwapigen/api-generator` from `main`, builds it, regenerates the client from
+the repository's own `config.yaml`, compares the generated tree with `main`
+ignoring the Maven version, and pushes a new commit only when the generated
+content changed. The config file is never overwritten or removed by
+regeneration.
 
 Nothing is pushed unless the regenerated client passes a clean
-`mvn test`; a failed compile or test check fails the job (the other configs
-still run) and leaves the client repo at its last good version.
+`mvn test`; a failed compile or test check fails the job and leaves the
+client repo at its last good version. The workflow pushes with its own
+`GITHUB_TOKEN` (`contents: write`), so no deploy key is required. Because
+pushes made with `GITHUB_TOKEN` do not trigger push-based workflows, it
+explicitly dispatches the generated `.github/workflows/publish.yml` workflow
+after pushing (`actions: write`).
 
 Clients are versioned `<generatorVersion>.<yyyyMMdd>`. Dependency updates
 flow in via Dependabot: the generated pom's dependency versions come from
 this repo's pom properties, so a Dependabot bump here propagates to the
 next regenerated client.
-
-Required secret: `CLIENT_REPO_TOKEN` — a PAT (or GitHub App token) with
-write access to the client repos.

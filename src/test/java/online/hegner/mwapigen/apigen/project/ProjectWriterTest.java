@@ -165,6 +165,28 @@ class ProjectWriterTest {
 		assertFalse(workflow.contains("--quick-generate-key"),
 			"publish workflow must not generate an ephemeral signing key");
 		assertFalse(workflow.contains("pull_request"));
+		var regenerate = Files.readString(outDir.resolve(".github/workflows/regenerate.yml"));
+		assertTrue(regenerate.contains("cron:"), "regenerate workflow must run on a schedule");
+		assertTrue(regenerate.contains("workflow_dispatch:"),
+			"regenerate workflow must be manually triggerable");
+		assertTrue(regenerate.contains("repository: mwapigen/api-generator"),
+			"regenerate workflow must pull the latest generator");
+		assertTrue(regenerate.contains("--config config.yaml"),
+			"regenerate workflow must use the client repository's own config");
+		assertTrue(regenerate.contains("contents: write"),
+			"regenerate workflow must be allowed to push with GITHUB_TOKEN");
+		assertTrue(regenerate.contains("actions: write"),
+			"regenerate workflow must be allowed to dispatch publish");
+		assertFalse(regenerate.contains("DEPLOY_KEY"),
+			"regenerate workflow must not require a deploy key");
+		assertTrue(regenerate.contains("gh workflow run publish.yml --ref main"),
+			"regenerate workflow must trigger publish since GITHUB_TOKEN pushes do not");
+		assertTrue(regenerate.contains("--exclude=config.yaml"),
+			"regeneration must preserve the client-owned config file");
+		assertTrue(regenerate.contains("mvn -B -f \"$RUNNER_TEMP/generated/pom.xml\" clean test"),
+			"regenerate workflow must compile and test before pushing");
+		assertTrue(regenerate.contains("git push --follow-tags origin HEAD:main"),
+			"regenerate workflow must push new client versions to main");
 		// runtime classes: substituted, not formatted
 		var client = Files.readString(pkgDir.resolve("MediaWikiClient.java"));
 		assertTrue(client.startsWith("package online.hegner.mwapigen.testwiki;"));

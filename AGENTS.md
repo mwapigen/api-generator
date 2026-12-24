@@ -13,33 +13,35 @@
 
 ## Generate clients
 
+Client repositories own their config as `config.yaml` and the generated
+`.github/workflows/regenerate.yml` pipeline; this repository does not keep
+per-client configs or start client pipelines. For local generation, point
+`--config` at a client checkout's `config.yaml`, or use the test fixture:
+
 ```bash
 java -jar target/api-generator-*.jar \
-  --config configs/ttrpghistory.yaml \
-  --out output/ttrpghistory \
+  --config src/test/resources/config-valid.yaml \
+  --out output/testwiki \
   --cache-dir .cache/api
 ```
 
-- **After every change, rebuild the CLI and regenerate both local clients** (`output/ttrpghistory` and `output/wikipedia`), then compile them. Use `--skip-compile-check` during generation and compile the generated projects explicitly:
+- **After every change, rebuild the CLI and regenerate and compile the local test client** (`output/testwiki` from `src/test/resources/config-valid.yaml`). Use `--skip-compile-check` during generation and compile the generated project explicitly:
   ```bash
   mvn -q -DskipTests clean package
-  java -jar target/api-generator-*.jar --config configs/ttrpghistory.yaml --out output/ttrpghistory --cache-dir .cache/api --skip-compile-check
-  java -jar target/api-generator-*.jar --config configs/wikipedia.yaml --out output/wikipedia --cache-dir .cache/api --skip-compile-check
-  mvn -q -f output/ttrpghistory/pom.xml -P '!nullness' clean compile
-  mvn -q -f output/wikipedia/pom.xml -P '!nullness' clean compile
+  java -jar target/api-generator-*.jar --config src/test/resources/config-valid.yaml --out output/testwiki --cache-dir .cache/api --skip-compile-check
+  mvn -q -f output/testwiki/pom.xml -P '!nullness' clean compile
   ```
 - Plain `java -jar` works: the shade manifest supplies the `--add-opens`/`--add-exports` flags needed by google-java-format.
-- Generation runs `mvn clean compile` in the output unless `--skip-compile-check` is passed. The Wikipedia build can take 20–30+ minutes; use `--skip-compile-check` while iterating, then compile once.
+- Generation runs `mvn clean compile` in the output unless `--skip-compile-check` is passed. Large clients like Wikipedia can take 20–30+ minutes; use `--skip-compile-check` while iterating, then compile once.
 - Quick generated-client compile without Checker overhead: `mvn -f output/<name>/pom.xml -P '!nullness' clean compile`. Omit the profile for the full nullness-checked build.
 - `--date yyyyMMdd` overrides the client version; `--cache-dir` caches raw MediaWiki responses by URL hash.
 - `output/` and `.cache/` are gitignored. Never hand-edit generated output; change templates and regenerate.
 - `ProjectWriter.write` deletes `--out` before writing. Do not point it at a directory you want to preserve.
-- Keep `EN_WIKTIONARY` in `configs/wikipedia.yaml`; do not revert it.
 
 ## Architecture
 
 - Entry point: `Main` (picocli) → `Config` → `Generator` → `ProjectWriter`.
-- `Generator` fetches siteinfo/paraminfo (paraminfo batched up to 50 modules per request), walks the module graph, injects documentation from `meta=allmessages`, applies special cases, and builds the REST OpenAPI model when `configs/*.yaml` has a `rest:` section (`groups`); each wiki has a base `url` plus optional `actionPath` (default `/w/api.php`) and `restDiscoveryPath` (default `/w/rest.php`, discovery at `<path>/specs/v0/discovery`).
+- `Generator` fetches siteinfo/paraminfo (paraminfo batched up to 50 modules per request), walks the module graph, injects documentation from `meta=allmessages`, applies special cases, and builds the REST OpenAPI model when the config has a `rest:` section (`groups`); each wiki has a base `url` plus optional `actionPath` (default `/w/api.php`) and `restDiscoveryPath` (default `/w/rest.php`, discovery at `<path>/specs/v0/discovery`).
 - `model/`: `APIInfo` merges NS/Interwiki/UserGroup; `APIModule` merges modules and extracts page/continue/limit parameters; `APIParam` merges parameters and derives Java names. `rest/`: discovery/OpenAPI ingestion and REST model builder.
 - `src/main/resources/runtime/**`: static runtime classes copied with `{{PACKAGE}}` substitution only; not formatter-processed.
 - `src/main/rocker/**/*.rocker.raw`: generated modules/enums/README; rendered then formatted with google-java-format AOSP.
@@ -65,6 +67,7 @@ java -jar target/api-generator-*.jar \
 - Required generated module fields are initialized by the private constructor; `create(...)` delegates to it.
 - REST generation is enabled by top-level `rest.groups` and discovers specs per site from `url + restDiscoveryPath + /specs/v0/discovery`; do not add explicit spec URL lists or a duplicate REST runtime.
 - Generated clients include `.github/workflows/publish.yml`, which runs only on `main`, compiles/tests, and deploys to Sonatype Central using `SONARTYPE_DEPLOY_SECRET`, importing a permanent signing key from `GPG_PRIVATE_KEY` and passing its passphrase via `GPG_PASSPHRASE` / `MAVEN_GPG_PASSPHRASE`; the generated pom's `release` profile supplies sources, javadoc, GPG signing, and `central-publishing-maven-plugin`.
+- Generated clients also include `.github/workflows/regenerate.yml`, a weekly/manual workflow on `main` that checks out the latest `mwapigen/api-generator` from `main`, builds it, regenerates from the client repository's `config.yaml`, compares content ignoring the Maven version, compiles/tests, and pushes a new version only when content changed. It preserves `config.yaml`, pushes with `GITHUB_TOKEN` (`contents: write`), commits with message `Version <yyyyMMdd>` to `main`, and explicitly dispatches `publish.yml` (`actions: write`) because `GITHUB_TOKEN` pushes do not trigger push workflows.
 
 ## Template-editing quirks
 
@@ -78,5 +81,5 @@ java -jar target/api-generator-*.jar \
 - `RestModelBuilderTest` covers discovery/group filtering and OpenAPI model mapping; `RestTemplateTest` compiles generated REST endpoint/model code and runs it against a local mock HTTP server.
 - `ProjectWriterTest` asserts generated layout, file count, support checks, upload handling, and README details.
 - `DeterminismTest` and network cases in `EnforcementTest` require `GEN_INTEGRATION=1`; they are skipped by default.
-- The `Test` workflow runs on every push: `mvn verify`, generate `ttrpghistory`, then compile and test it (`mvn test`). The `Regenerate` workflow runs weekly/manual for all configs and pushes to `mwapigen/<artifactId>` only when generated content differs from `main` (ignoring the Maven version). Do not assume `mvn verify` validates generated clients.
+- The `Test` workflow runs on every push: `mvn verify`, generate the test client from `src/test/resources/config-valid.yaml`, then compile and test it (`mvn test`). Client repositories run their own `Regenerate` workflow to pull the latest generator and push new client versions only when content differs from `main` (ignoring the Maven version). Do not assume `mvn verify` validates generated clients.
 - `docs/superpowers/` contains design/plan background, not authoritative commands.
