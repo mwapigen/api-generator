@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preserves the client-owned `config.yaml`, pushes using `GITHUB_TOKEN`, and
   dispatches publishing explicitly; the generator no longer owns client
   configs or starts client pipelines.
+- Removed MediaWiki response caching from `.github/workflows/regenerate.yml`
+  so that client regeneration workflows always fetch fresh API schemas and
+  detect upstream MediaWiki changes.
 
 ## [0.1.0] - 2026-12-16
 

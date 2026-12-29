@@ -37,14 +37,6 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Cache MediaWiki responses
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/mwapi-cache
-          key: mwapi-${{ hashFiles('config.yaml', 'generator/pom.xml') }}
-          restore-keys: |
-            mwapi-
-
       - name: Build generator
         run: mvn -B -q -f generator/pom.xml clean package -DskipTests
 
@@ -60,7 +52,6 @@ jobs:
             --config config.yaml \
             --out "$RUNNER_TEMP/generated" \
             --date "$VERSION_DATE" \
-            --cache-dir "$RUNNER_TEMP/mwapi-cache" \
             --skip-compile-check
 
       - name: Check for changes against main

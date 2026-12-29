@@ -179,6 +179,8 @@ class ProjectWriterTest {
 			"regenerate workflow must be allowed to dispatch publish");
 		assertFalse(regenerate.contains("DEPLOY_KEY"),
 			"regenerate workflow must not require a deploy key");
+		assertFalse(regenerate.contains("--cache-dir"),
+			"regenerate workflow must not cache API responses so upstream changes are detected");
 		assertTrue(regenerate.contains("gh workflow run publish.yml --ref main"),
 			"regenerate workflow must trigger publish since GITHUB_TOKEN pushes do not");
 		assertTrue(regenerate.contains("--exclude=config.yaml"),
