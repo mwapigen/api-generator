@@ -43,7 +43,7 @@ java -jar target/api-generator-*.jar \
 - Quick generated-client compile without Checker overhead: `mvn -f output/<name>/pom.xml -P '!nullness' clean compile`. Omit the profile for the full nullness-checked build.
 - `--date yyyyMMdd` overrides the client version; `--cache-dir` caches raw MediaWiki responses by URL hash.
 - `output/` and `.cache/` are gitignored. Never hand-edit generated output; change templates and regenerate.
-- In git repositories, `ProjectWriter` removes only tracked files (via `git ls-files`) before regenerating, preserving `.git`, `config.yaml`, and all git-ignored files (e.g. `target/`, Eclipse metadata). In non-git directories, it cleans everything except `config.yaml`.
+- In git repositories, `ProjectWriter` removes tracked and untracked non-ignored files (via `git ls-files --cached --others --exclude-standard`) before regenerating, preserving `.git`, `config.yaml`, and all git-ignored files (e.g. `target/`, Eclipse metadata). In non-git directories, it cleans everything except `config.yaml`.
 
 ## Architecture
 
@@ -70,7 +70,8 @@ java -jar target/api-generator-*.jar \
 - `GenNS` must use `Map.ofEntries`; `Map.of` is limited to 10 pairs.
 - `GenModule.mapReduce` guards empty multi-submodule lists before reducing.
 - `PageTitle` normalizes underscores/fragments and includes interwiki in `compareTo`; NS/Interwiki lookups are case-insensitive.
-- Generated poms enable Checker Framework nullness by default and currently compile with zero warnings. Only two necessary suppressions remain (`unchecked` response cast, bound `this::addSuppressed`); avoid adding new ones. Generated `action.parameters` value enums are skipped with `-AskipDefs` because large constant tables (e.g. Wikipedia) make Checker flow analysis take tens of minutes; keep the rest checked.
+- Generated sources are rendered with Lombok in templates/runtime, then `ProjectWriter` runs Lombok's delombok and strips the remaining Lombok helpers/imports before writing. The final client sources, `pom.xml`, and `module-info.java` must not reference Lombok or ship `lombok.config`; `Exceptions.sneakyThrow` replaces `lombok.Lombok.sneakyThrow` for `@SneakyThrows`, and `@NonNull` annotations are removed after delombok emits its null checks.
+- Generated poms enable Checker Framework nullness by default. Existing suppressions are limited to the `unchecked` response cast, the bound `this::addSuppressed`, and `Exceptions.sneakyThrow`; avoid adding new ones. Generated `action.parameters` value enums are skipped with `-AskipDefs` because large constant tables (e.g. Wikipedia) make Checker flow analysis take tens of minutes; keep the rest checked.
 - Required generated module fields are initialized by the private constructor; `create(...)` delegates to it.
 - REST generation is enabled by top-level `rest.groups` and discovers specs per site from `url + restDiscoveryPath + /specs/v0/discovery`; do not add explicit spec URL lists or a duplicate REST runtime.
 - Generated clients include `.github/workflows/publish.yml`, which runs only on `main`, compiles/tests, and deploys to Sonatype Central using `SONARTYPE_DEPLOY_SECRET`, importing a permanent signing key from `GPG_PRIVATE_KEY` and passing its passphrase via `GPG_PASSPHRASE` / `MAVEN_GPG_PASSPHRASE`; the generated pom's `release` profile supplies sources, javadoc, GPG signing, and `central-publishing-maven-plugin`.

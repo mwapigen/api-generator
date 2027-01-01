@@ -51,14 +51,29 @@ import lombok.extern.slf4j.Slf4j;
  * paths, so the writer works from the shaded jar as well as from the build
  * directory; runtime templates are discovered with ClassGraph;</li>
  * <li>the generated pom keeps only the dependencies the client needs
- * (jackson, httpclient5, lombok, commons-lang3, slf4j) with versions
+ * (jackson, httpclient5, commons-lang3, slf4j) with versions
  * resolved from the generator pom at generator build time, so Dependabot
- * bumps on the generator propagate to the generated clients;</li>
+ * bumps on the generator propagate to the generated clients; Lombok is only
+ * used during generation, with delombok removing it from the emitted sources;</li>
  * <li>modules are written in sorted path order for deterministic output.</li>
  * </ul>
  */
 @Slf4j
 public class ProjectWriter {
+
+	private final boolean runDelombok;
+
+	public ProjectWriter() {
+		this(true);
+	}
+
+	/**
+	 * @param runDelombok whether to run Lombok's delombok over the generated
+	 *     sources; tests that only build partial projects can disable it
+	 */
+	public ProjectWriter(boolean runDelombok) {
+		this.runDelombok = runDelombok;
+	}
 
 	/**
 	 * Runtime templates under {@code src/main/resources/runtime}, discovered
@@ -140,8 +155,8 @@ public class ProjectWriter {
 		Files.writeString(workflowsDir.resolve("regenerate.yml"),
 			readResource("/templates/regenerate.yml.tpl"));
 
-		// Let Lombok copy JSpecify nullness annotations from fields to the
-		// getters/setters/constructor parameters it generates.
+		// Let delombok copy JSpecify nullness annotations from fields to the
+		// getters/setters/constructor parameters Lombok would generate.
 		Files.writeString(outDir.resolve("lombok.config"), """
 			config.stopBubbling = true
 			lombok.copyableAnnotations += org.jspecify.annotations.Nullable
@@ -208,25 +223,30 @@ public class ProjectWriter {
 				""".formatted(pkgName));
 		}
 
-		writeFormatted(commonDir.resolve("NS.java"),
+		writeSource(commonDir.resolve("NS.java"),
 			GenNS.template(info, pkg));
-		writeFormatted(commonDir.resolve("Interwiki.java"),
+		writeSource(commonDir.resolve("Interwiki.java"),
 			GenInterwiki.template(info, pkg));
-		writeFormatted(commonDir.resolve("UserGroup.java"),
+		writeSource(commonDir.resolve("UserGroup.java"),
 			GenUserGroup.template(info, pkg));
-		writeFormatted(pkgDir.resolve("Site.java"),
+		writeSource(pkgDir.resolve("Site.java"),
 			GenSite.template(cfg, info, pkg));
 
 		// sorted module paths for deterministic output (Part 2 hardens this,
 		// but the writer does it right from the start)
 		var sorted = new TreeMap<>(modules);
+		var selectorEnums = new java.util.LinkedHashMap<Path, String[]>();
 		for (var m : sorted.values()) {
-			writeFormatted(actionModulesDir.resolve(m.getJavaName() + ".java"),
+			writeSource(actionModulesDir.resolve(m.getJavaName() + ".java"),
 				GenModule.template(cfg, m, pkg));
 			for (var p : m.getParameters()) {
-				if (p.requiresEnum())
-					writeFormatted(actionParamsDir.resolve(p.getJavaType() + ".java"),
-						GenParam.template(cfg, p, pkg));
+				if (p.requiresEnum()) {
+					var paramFile = actionParamsDir.resolve(p.getJavaType() + ".java");
+					writeSource(paramFile, GenParam.template(cfg, p, pkg));
+					if (p.isSubmodule() && !p.getEnumValues().isEmpty())
+						selectorEnums.put(srcRoot.relativize(paramFile),
+							new String[] {p.getJavaModuleType(), p.getReferencedModuleNames()});
+				}
 			}
 		}
 
@@ -262,16 +282,21 @@ public class ProjectWriter {
 					if(!writtenModels.add(modelSuffix + "/" + model.getName()))
 						continue;
 					var restModelDir = pkgDir.resolve("rest/models/" + modelSuffix.replace('.', '/') + "/");
-					writeFormatted(restModelDir.resolve(model.getName() + ".java"),
+					writeSource(restModelDir.resolve(model.getName() + ".java"),
 						GenRestModel.template(model, pkg));
 				}
 				for (var op : rm.getOperations())
-					writeFormatted(restEndpointDir.resolve(op.getClassName() + ".java"),
+					writeSource(restEndpointDir.resolve(op.getClassName() + ".java"),
 						GenRestOperation.template(cfg, op, pkg));
 			}
 		}
 
-		writeModuleInfo(pkg, srcRoot, pkgDir);
+		if (runDelombok) {
+			delombok(pkg, outDir, srcRoot, selectorEnums);
+		} else {
+			writeModuleInfo(pkg, srcRoot, pkgDir);
+			formatAllJava(srcRoot);
+		}
 
 		// README: rendered markdown, NOT formatted (and not whitespace-collapsed;
 		// the post-processor skips GenReadme). Rocker emits the newline after
@@ -280,6 +305,93 @@ public class ProjectWriter {
 			GenReadme.template(cfg, pkg, version)
 				.render(StringBuilderOutput.FACTORY)
 				.toString().stripLeading());
+	}
+
+	void delombok(String pkg, Path outDir, Path srcRoot,
+			Map<Path, String[]> selectorEnums) throws IOException {
+		var inputDir = Files.createTempDirectory("api-generator-delombok-in-");
+		var delombokDir = Files.createTempDirectory("api-generator-delombok-out-");
+		try {
+			FileUtils.copyDirectory(srcRoot.toFile(), inputDir.toFile());
+			// Delombok compiles in classpath mode, which rejects cross-package
+			// sealed permits; unseal the selector interfaces for delombok and
+			// restore them after.
+			for (var entry : selectorEnums.entrySet()) {
+				var file = inputDir.resolve(entry.getKey());
+				var source = Files.readString(file);
+				source = source.replace("public static sealed interface ", "public static interface ");
+				source = source.replaceAll(
+					"\\s*extends Module<RESPONSE>\\s*permits [^{]+\\{",
+					" extends Module<RESPONSE> {");
+				Files.writeString(file, source);
+			}
+			var javaBin = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+			var classpath = toolClasspath();
+			var command = new ArrayList<>(List.of(
+				javaBin, "-cp", classpath, "lombok.launch.Main", "delombok",
+				"--format=pretty", "--format=finalParams:skip", "--encoding=UTF-8",
+				"--classpath", classpath,
+				"-d", delombokDir.toString(),
+				inputDir.toString()));
+			var process = new ProcessBuilder(command).redirectErrorStream(true).start();
+			var output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+			int exitCode;
+			try {
+				exitCode = process.waitFor();
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				throw new IOException("Delombok interrupted", e);
+			}
+			if (exitCode != 0 || output.contains("error:"))
+				throw new IOException("Delombok failed (exit " + exitCode + "):\n" + output);
+
+			FileUtils.deleteDirectory(srcRoot.toFile());
+			FileUtils.copyDirectory(delombokDir.toFile(), srcRoot.toFile());
+		} finally {
+			FileUtils.deleteQuietly(inputDir.toFile());
+			FileUtils.deleteQuietly(delombokDir.toFile());
+		}
+		// The configuration only guided Lombok's annotation processing.
+		Files.deleteIfExists(outDir.resolve("lombok.config"));
+
+		writeModuleInfo(pkg, srcRoot, srcRoot.resolve(pkg.replace('.', '/') + "/"));
+		try (var walk = Files.walk(srcRoot)) {
+			for (var file : walk.filter(p -> p.toString().endsWith(".java")
+					&& !p.getFileName().toString().equals("module-info.java")).sorted().toList()) {
+				var source = Files.readString(file);
+				var enumInfo = selectorEnums.get(srcRoot.relativize(file));
+				if (enumInfo != null) {
+					source = source.replace("public static interface " + enumInfo[0],
+						"public static sealed interface " + enumInfo[0]);
+					source = source.replaceFirst("extends Module<RESPONSE>\\s*\\{",
+						"extends Module<RESPONSE> permits " + enumInfo[1] + " {");
+				}
+				source = source.replaceAll("(?m)^import lombok\\..*;\\r?\\n", "");
+				source = source.replaceAll("@NonNull\\s+", "");
+				source = source.replace("lombok.Lombok.sneakyThrow",
+					pkg + ".common.Exceptions.sneakyThrow");
+				if (source.contains("lombok"))
+					throw new IOException("Lombok reference remains in " + srcRoot.relativize(file));
+				Files.writeString(file, formatJava(source));
+			}
+		}
+	}
+
+	private static void formatAllJava(Path srcRoot) throws IOException {
+		try (var walk = Files.walk(srcRoot)) {
+			for (var file : walk.filter(p -> p.toString().endsWith(".java")
+					&& !p.getFileName().toString().equals("module-info.java")).sorted().toList())
+				Files.writeString(file, formatJava(Files.readString(file)));
+		}
+	}
+
+	private static String toolClasspath() {
+		return java.util.Arrays.stream(
+				System.getProperty("java.class.path", "").split(
+					java.util.regex.Pattern.quote(java.io.File.pathSeparator)))
+			.filter(entry -> !entry.isBlank())
+			.map(entry -> Path.of(entry).toAbsolutePath().toString())
+			.collect(java.util.stream.Collectors.joining(java.io.File.pathSeparator));
 	}
 
 	private void writeModuleInfo(String pkg, Path srcRoot, Path pkgDir) throws IOException {
@@ -303,7 +415,6 @@ public class ProjectWriter {
 		sb.append("\trequires org.apache.commons.lang3;\n");
 		sb.append("\trequires org.slf4j;\n");
 		sb.append("\trequires transitive org.jspecify;\n");
-		sb.append("\trequires static lombok;\n");
 		sb.append("\n");
 		for (var p : packages)
 			sb.append("\texports ").append(p).append(";\n");
@@ -315,7 +426,8 @@ public class ProjectWriter {
 	}
 
 	private void cleanOutputDirectory(Path outDir) throws IOException {
-		if (isGitRepo(outDir) && cleanGitTrackedFiles(outDir)) {
+		if (isGitRepo(outDir)) {
+			cleanGitTrackedFiles(outDir);
 			pruneEmptyDirectories(outDir.resolve("src/main/java"));
 			return;
 		}
@@ -333,31 +445,28 @@ public class ProjectWriter {
 		return Files.exists(outDir.resolve(".git"));
 	}
 
-	private boolean cleanGitTrackedFiles(Path outDir) {
+	private void cleanGitTrackedFiles(Path outDir) throws IOException {
 		try {
-			var process = new ProcessBuilder("git", "-C", outDir.toAbsolutePath().toString(), "ls-files", "-z")
+			var process = new ProcessBuilder("git", "-C", outDir.toAbsolutePath().toString(),
+					"ls-files", "-z", "--cached", "--others", "--exclude-standard")
 				.redirectError(ProcessBuilder.Redirect.DISCARD)
 				.start();
 			var bytes = process.getInputStream().readAllBytes();
 			int exitCode = process.waitFor();
-			if (exitCode != 0) {
-				log.warn("git ls-files exited with code {}", exitCode);
-				return false;
-			}
+			if (exitCode != 0)
+				throw new IOException("git ls-files exited with code " + exitCode);
 			var output = new String(bytes, StandardCharsets.UTF_8);
 			if (!output.isEmpty()) {
 				var files = output.split("\0");
 				for (var file : files) {
 					if (file.isBlank() || "config.yaml".equals(file))
 						continue;
-					var path = outDir.resolve(file);
-					Files.deleteIfExists(path);
+					FileUtils.deleteQuietly(outDir.resolve(file).toFile());
 				}
 			}
-			return true;
-		} catch (Exception e) {
-			log.warn("Failed to clean git tracked files: {}", e.getMessage());
-			return false;
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new IOException("git ls-files interrupted", e);
 		}
 	}
 
@@ -381,10 +490,9 @@ public class ProjectWriter {
 		} catch (IOException ignored) {}
 	}
 
-	private void writeFormatted(Path target, com.fizzed.rocker.RockerModel model)
+	private void writeSource(Path target, com.fizzed.rocker.RockerModel model)
 			throws IOException {
-		Files.writeString(target,
-			formatJava(model.render(StringBuilderOutput.FACTORY).toString()));
+		Files.writeString(target, model.render(StringBuilderOutput.FACTORY).toString());
 	}
 
 	private static String readResource(String path) {

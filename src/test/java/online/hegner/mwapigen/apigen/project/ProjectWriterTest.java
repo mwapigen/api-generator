@@ -97,7 +97,7 @@ class ProjectWriterTest {
 	void writesApacheLicense(@TempDir Path tmp) throws IOException {
 		var outDir = tmp.resolve("client");
 		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
-		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
 
 		var generated = Files.readString(outDir.resolve("LICENSE"));
 		assertTrue(generated.contains("Apache License\n                           Version 2.0, January 2004"),
@@ -111,7 +111,7 @@ class ProjectWriterTest {
 	void writesGitignore(@TempDir Path tmp) throws IOException {
 		var outDir = tmp.resolve("client");
 		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
-		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
 
 		var gitignore = Files.readString(outDir.resolve(".gitignore"));
 		assertEquals("""
@@ -123,10 +123,46 @@ class ProjectWriterTest {
 	}
 
 	@Test
+	void delombokRemovesLombokFromGeneratedSources(@TempDir Path tmp) throws IOException {
+		var outDir = tmp.resolve("client");
+		var srcRoot = outDir.resolve("src/main/java");
+		var pkgDir = srcRoot.resolve("test/sample");
+		Files.createDirectories(pkgDir);
+		Files.writeString(pkgDir.resolve("package-info.java"), """
+			@NullMarked
+			package test.sample;
+
+			import org.jspecify.annotations.NullMarked;
+			""");
+		Files.writeString(pkgDir.resolve("Sample.java"), """
+			package test.sample;
+
+			import lombok.Getter;
+			import lombok.SneakyThrows;
+
+			public class Sample {
+				@Getter private int value;
+
+				@SneakyThrows
+				public void run() {
+					throw new java.io.IOException();
+				}
+			}
+			""");
+		new ProjectWriter().delombok("test.sample", outDir, srcRoot, java.util.Map.of());
+
+		var sample = Files.readString(pkgDir.resolve("Sample.java"));
+		assertFalse(sample.contains("lombok"), sample);
+		assertTrue(sample.contains("getValue()"), sample);
+		assertTrue(sample.contains("Exceptions.sneakyThrow"), sample);
+		assertTrue(Files.exists(srcRoot.resolve("module-info.java")));
+	}
+
+	@Test
 	void writesChangelog(@TempDir Path tmp) throws IOException {
 		var outDir = tmp.resolve("client");
 		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
-		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
 
 		var generated = Files.readString(outDir.resolve("CHANGELOG.md"));
 		assertTrue(generated.startsWith("# Changelog"),
@@ -152,7 +188,7 @@ class ProjectWriterTest {
 		var allSites = module("query+all", param("foo", GenAPIParameterType.STRING, List.of()));
 		modules.put("query+all", APIModule.create(perWikiBoth(allSites), info));
 
-		new ProjectWriter().write(cfg, outDir, "20261210", info, modules);
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, modules);
 
 		var pkgDir = outDir.resolve("src/main/java/online/hegner/mwapigen/testwiki");
 		// pom
@@ -316,7 +352,7 @@ class ProjectWriterTest {
 		Files.writeString(outDir.resolve("stale.txt"), "remove me");
 		var info = APIInfo.create(cfg.wikis(),
 			List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
-		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
 		assertEquals("name: testwiki\n", Files.readString(outDir.resolve("config.yaml")));
 		assertFalse(Files.exists(outDir.resolve("stale.txt")), "other stale files are still removed");
 		assertTrue(Files.exists(outDir.resolve("pom.xml")));
@@ -362,7 +398,7 @@ class ProjectWriterTest {
 		Files.writeString(targetDir.resolve("build.artifact"), "keep\n");
 
 		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
-		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
 
 		assertTrue(Files.isDirectory(outDir.resolve(".git")), ".git must be preserved");
 		assertEquals("name: testwiki\n", Files.readString(outDir.resolve("config.yaml")));
@@ -380,7 +416,7 @@ class ProjectWriterTest {
 		var outDir = tmp.resolve("client");
 		var info = APIInfo.create(cfg.wikis(),
 			List.of(siteinfo("pfwiki.com", "Project"), siteinfo("sfwiki.com", "Wikipedia")));
-		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
 
 		var ns = Files.readString(outDir.resolve(
 			"src/main/java/online/hegner/mwapigen/testwiki/common/NS.java"));

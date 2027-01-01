@@ -55,12 +55,6 @@
 			<version>${httpclient.version}</version>
 		</dependency>
 		<dependency>
-			<groupId>org.projectlombok</groupId>
-			<artifactId>lombok</artifactId>
-			<version>${lombok.version}</version>
-			<scope>provided</scope>
-		</dependency>
-		<dependency>
 			<groupId>org.apache.commons</groupId>
 			<artifactId>commons-lang3</artifactId>
 			<version>${commons-lang3.version}</version>
@@ -93,9 +87,7 @@
 
 	<profiles>
 		<!--
-			Nullness checking with the Checker Framework. The checker processors
-			must be listed before Lombok so they can register their post-typecheck
-			callback; see Checker Framework's Lombok integration notes.
+			Nullness checking with the Checker Framework.
 			Disable with: mvn -P '!nullness' compile
 		-->
 		<profile>
@@ -124,15 +116,9 @@
 									<artifactId>checker</artifactId>
 									<version>${checkerframework.version}</version>
 								</path>
-								<path>
-									<groupId>org.projectlombok</groupId>
-									<artifactId>lombok</artifactId>
-									<version>${lombok.version}</version>
-								</path>
 							</annotationProcessorPaths>
 							<annotationProcessors>
 								<annotationProcessor>org.checkerframework.checker.nullness.NullnessChecker</annotationProcessor>
-								<annotationProcessor>lombok.launch.AnnotationProcessorHider$AnnotationProcessor</annotationProcessor>
 							</annotationProcessors>
 							<compilerArgs>
 								<arg>-Xmaxerrs</arg>

@@ -190,7 +190,7 @@ class RestModelBuilderTest {
 		var result = new DTOs.GenAPIResult();
 		result.setQuery(query);
 		var info = APIInfo.create(cfg.wikis(), List.of(result));
-		new ProjectWriter().write(cfg, tmp.resolve("client"), "20261210", info, Map.of(), model);
+		new ProjectWriter(false).write(cfg, tmp.resolve("client"), "20261210", info, Map.of(), model);
 		var pkgDir = tmp.resolve("client/src/main/java/test/client");
 		assertTrue(Files.exists(pkgDir.resolve("rest/endpoints/core/GetPageByTitle.java")));
 		assertTrue(Files.exists(pkgDir.resolve("rest/models/core/Page.java")));
@@ -313,7 +313,7 @@ class RestModelBuilderTest {
 		var result = new DTOs.GenAPIResult();
 		result.setQuery(query);
 		var info = APIInfo.create(cfg.wikis(), List.of(result));
-		new ProjectWriter().write(cfg, tmp.resolve("client"), "20261210", info, Map.of(), model);
+		new ProjectWriter(false).write(cfg, tmp.resolve("client"), "20261210", info, Map.of(), model);
 		var pkgDir = tmp.resolve("client/src/main/java/test/client");
 		assertTrue(Files.exists(pkgDir.resolve("rest/models/common/License.java")));
 		assertFalse(Files.exists(pkgDir.resolve("rest/models/core/GetFirstResponseLicense.java")));

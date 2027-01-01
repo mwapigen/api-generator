@@ -21,13 +21,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Generated clients are now delomboked during generation: the emitted sources,
+  `pom.xml`, and `module-info.java` contain no Lombok dependency, imports, or
+  annotations. Templates and runtime sources still use Lombok internally.
 - Generated clients are now named JPMS modules (`module-info.java` exporting
   all generated packages and opening them to Jackson). This allows submodule
   `*Module` interfaces in `action.parameters` to be sealed over the final
   generated module classes in `action.modules`.
-- When regenerating in a git repository, `ProjectWriter` now removes only tracked
-  files (via `git ls-files`), preserving `.git`, `config.yaml`, and any files ignored
-  by git (such as `/target/` and Eclipse project metadata).
+- When regenerating in a git repository, `ProjectWriter` now removes tracked and
+  untracked non-ignored files (via `git ls-files`), preserving `.git`,
+  `config.yaml`, and any files ignored by git (such as `/target/` and Eclipse
+  project metadata).
 - Removed MediaWiki response caching from `.github/workflows/regenerate.yml`
   so that client regeneration workflows always fetch fresh API schemas and
   detect upstream MediaWiki changes.
