@@ -5,8 +5,10 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
 
@@ -340,6 +342,22 @@ public class APIParam {
 		if (!isSubmodule())
 			throw new IllegalStateException();
 		return getJavaType() + "Submodule";
+	}
+
+	/**
+	 * Distinct Java class names of the modules referenced by this submodule
+	 * parameter's enum values, for a sealed interface {@code permits} clause.
+	 */
+	public String getReferencedModuleNames() {
+		if (!isSubmodule())
+			throw new IllegalStateException();
+		return enumValues == null ? "" : enumValues.stream()
+			.map(APIEnumValue::getReferencedModule)
+			.filter(Objects::nonNull)
+			.map(APIModule::getJavaName)
+			.distinct()
+			.sorted()
+			.collect(Collectors.joining(", "));
 	}
 
 	public String getJsonValue(String value) {

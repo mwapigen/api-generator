@@ -172,8 +172,9 @@ public class ProjectWriter {
 
 		// generated enums and modules: rendered + formatted. The templates
 		// take the ROOT package and emit their own package declarations
-		// (modules in <pkg>.modules, parameter enums in <pkg>.parameters,
-		// NS/Interwiki/UserGroup in <pkg>.common, Site in <pkg>).
+		// (modules in <pkg>.action.modules, parameter enums in
+		// <pkg>.action.parameters, NS/Interwiki/UserGroup in <pkg>.common,
+		// Site in <pkg>; module-info declares the named client module).
 		var commonDir = pkgDir.resolve("common/");
 		Files.createDirectories(commonDir);
 		var pageRefDir = commonDir.resolve("pageref/");
@@ -270,6 +271,8 @@ public class ProjectWriter {
 			}
 		}
 
+		writeModuleInfo(pkg, srcRoot, pkgDir);
+
 		// README: rendered markdown, NOT formatted (and not whitespace-collapsed;
 		// the post-processor skips GenReadme). Rocker emits the newline after
 		// the @args line, so strip the leading blank lines it produces.
@@ -277,6 +280,38 @@ public class ProjectWriter {
 			GenReadme.template(cfg, pkg, version)
 				.render(StringBuilderOutput.FACTORY)
 				.toString().stripLeading());
+	}
+
+	private void writeModuleInfo(String pkg, Path srcRoot, Path pkgDir) throws IOException {
+		var packages = new java.util.ArrayList<String>();
+		try (var walk = Files.walk(pkgDir)) {
+			walk.filter(p -> p.getFileName().toString().equals("package-info.java"))
+				.forEach(p -> {
+					var rel = pkgDir.relativize(p.getParent()).toString()
+						.replace('\\', '.').replace('/', '.');
+					packages.add(rel.isEmpty() ? pkg : pkg + "." + rel);
+				});
+		}
+		packages.sort(String::compareTo);
+		var sb = new StringBuilder();
+		sb.append("module ").append(pkg).append(" {\n");
+		sb.append("\trequires transitive com.fasterxml.jackson.annotation;\n");
+		sb.append("\trequires transitive tools.jackson.core;\n");
+		sb.append("\trequires transitive tools.jackson.databind;\n");
+		sb.append("\trequires org.apache.httpcomponents.client5.httpclient5;\n");
+		sb.append("\trequires org.apache.httpcomponents.core5.httpcore5;\n");
+		sb.append("\trequires org.apache.commons.lang3;\n");
+		sb.append("\trequires org.slf4j;\n");
+		sb.append("\trequires transitive org.jspecify;\n");
+		sb.append("\trequires static lombok;\n");
+		sb.append("\n");
+		for (var p : packages)
+			sb.append("\texports ").append(p).append(";\n");
+		sb.append("\n");
+		for (var p : packages)
+			sb.append("\topens ").append(p).append(" to tools.jackson.databind;\n");
+		sb.append("}\n");
+		Files.writeString(srcRoot.resolve("module-info.java"), sb.toString());
 	}
 
 	private void cleanOutputDirectory(Path outDir) throws IOException {

@@ -557,6 +557,7 @@ class ModelTest {
 		assertEquals("QueryPropModule", prop.getJavaModuleType());
 		assertEquals("QueryPropSubmodule", prop.getJavaSubmoduleType());
 		assertEquals("QueryProp", prop.getJavaType());
+		assertEquals("QueryInfo, QueryRevisions", prop.getReferencedModuleNames());
 
 		var values = new LinkedHashMap<String, APIEnumValue>();
 		prop.getEnumValues().forEach(v -> values.put(v.getValue(), v));

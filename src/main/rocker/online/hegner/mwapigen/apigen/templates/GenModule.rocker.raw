@@ -56,7 +56,7 @@ import tools.jackson.databind.JsonNode;
 }
  */
 }
-public class @m.getJavaName() implements Module<@(m.getResponseClass()!=null ? m.getResponseClass() : "ApiResponse")>
+public final class @m.getJavaName() implements Module<@(m.getResponseClass()!=null ? m.getResponseClass() : "ApiResponse")>
 @if(m.getOptionalParameters().stream().anyMatch(p->p.isToken())) {, TokenModule}
 @for((it,ref):m.getReferencedBy()) {, @ref.getJavaModuleType()<@(m.getResponseClass()!=null ? m.getResponseClass() : "ApiResponse")>}
 @{

@@ -230,7 +230,8 @@ class ProjectWriterTest {
 			"common/AnyJson.java", "common/ApiMessage.java", "common/ApiResponse.java",
 			"common/Exceptions.java", "common/HttpTransport.java",
 			"common/Retry.java", "common/RetryStrategy.java",
-			"common/pageref/MWTitle.java", "common/pageref/MWTitleImpl.java",
+			"common/pageref/MWTitle.java",
+			"common/pageref/MWTitleLike.java",
 			"common/pageref/PageCache.java",
 			"common/pageref/PageId.java", "common/pageref/PageIdImpl.java",
 			"common/pageref/PageIdResolver.java", "common/pageref/PageRef.java",
@@ -280,6 +281,19 @@ class ProjectWriterTest {
 		assertTrue(readme.contains("UnsupportedModuleException"));
 		assertTrue(Files.exists(outDir.resolve("lombok.config")));
 		assertTrue(Files.exists(outDir.resolve(".gitignore")));
+		var moduleInfo = Files.readString(outDir.resolve("src/main/java/module-info.java"));
+		assertTrue(moduleInfo.startsWith("module online.hegner.mwapigen.testwiki {"),
+			"generated project must declare a named module:\n" + moduleInfo);
+		assertTrue(moduleInfo.contains("exports online.hegner.mwapigen.testwiki;"), moduleInfo);
+		assertTrue(moduleInfo.contains("exports online.hegner.mwapigen.testwiki.common;"), moduleInfo);
+		assertTrue(moduleInfo.contains("exports online.hegner.mwapigen.testwiki.action.parameters;"),
+			moduleInfo);
+		assertTrue(moduleInfo.contains(
+			"opens online.hegner.mwapigen.testwiki.common.pageref to tools.jackson.databind;"),
+			moduleInfo);
+		assertTrue(moduleInfo.contains(
+			"opens online.hegner.mwapigen.testwiki.action.parameters to tools.jackson.databind;"),
+			moduleInfo);
 		assertTrue(Files.exists(pkgDir.resolve("package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("common/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("common/pageref/package-info.java")));
@@ -289,9 +303,9 @@ class ProjectWriterTest {
 		assertTrue(Files.exists(pkgDir.resolve("action/modules/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/parameters/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("rest/package-info.java")));
-		// total file count: 51 runtime + Site + 3 siteinfo enums + 2 modules
-		// + its param enum + 9 package-info files
-		assertEquals(67, countFiles(outDir, "src/main/java"));
+		// total file count: 51 runtime + module-info + Site + 3 siteinfo enums
+		// + 2 modules + its param enum + 9 package-info files
+		assertEquals(68, countFiles(outDir, "src/main/java"));
 	}
 
 	@Test

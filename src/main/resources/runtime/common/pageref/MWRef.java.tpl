@@ -1,9 +1,10 @@
 package {{PACKAGE}}.common.pageref;
 
 /**
- * Common super interface of a site-bound {@link PageRef} and a site-independent
- * {@link MWTitle}. Generated request classes accept this type so callers can
- * pass either a site-bound reference or a plain title.
+ * Common super interface of a site-bound {@link PageRef} and a title-like
+ * value ({@link MWTitle} or {@link PageTitle}). Generated request classes
+ * accept this type so callers can pass either a site-bound reference or a
+ * plain title.
  */
 public interface MWRef {
 
@@ -27,7 +28,7 @@ public interface MWRef {
 	 *     must be resolved through {@link #toMWTitle(PageIdResolver)} first
 	 */
 	public default String toFullTitle() {
-		if(this instanceof MWTitle title)
+		if(this instanceof MWTitleLike title)
 			return title.toFullTitle();
 		throw new IllegalArgumentException(getClass().getSimpleName()+" has no page title");
 	}

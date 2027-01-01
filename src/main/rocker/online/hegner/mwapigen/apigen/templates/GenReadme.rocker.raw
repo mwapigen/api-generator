@@ -205,19 +205,26 @@ The client is sorted into a few packages:
   JSON base and shared exceptions).
 - `action` — Action API implementation: `ActionClient`,
   `ActionExecutor`, `action/common`, `action/modules`, `action/parameters` and
-  `action/responses`.
+  `action/responses`. `action/modules` holds generated module classes, and
+  `action/parameters` holds parameter enums, including submodule selector enums
+  (such as `MainAction`) whose nested `*Module` interfaces are sealed over the
+  module classes.
 - `rest` — REST API implementation: `RestClient`, `RestExecutor`,
   shared REST request/response types, plus generated `rest/endpoints/<module>` and
   `rest/models/<module>`.
+- The generated JAR is a named JPMS module (`module-info.java` exports all
+  generated packages and opens them to Jackson); this allows the sealed
+  submodule interfaces to permit module classes in another package.
 - All generated packages are JSpecify `@@NullMarked`; genuinely optional
   parameters/returns are annotated `@@Nullable`.
 - `common` shared value types include:
   - `common.pageref` — the sealed, site-bound `PageRef` hierarchy:
     `PageId` (site + page id), `PageTitle` (site + `MWTitle`) and
     `PageRefFull` (both), each with a package-private `*Impl`. `MWTitle` is a
-    sealed interface with a package-private `MWTitleImpl` holding the
-    site-independent interwiki, namespace, name and hash; `PageRef` and
-    `MWTitle` share `MWRef`, accepted by generated requests.
+    final class holding the site-independent interwiki, namespace, name and
+    hash. `MWTitleLike` is the sealed shared title interface implemented by both
+    `MWTitle` and `PageTitle`; it and `PageRef` share `MWRef`, accepted by
+    generated requests.
     Create references with `api.page("Title")`, `api.page(123)` or
     `api.page(123, "Title")`, or `PageRef.of(Site.PF, "Title")` and
     `MWTitle.of("Title")`. `MWTitle` also exposes a creator for its parsed

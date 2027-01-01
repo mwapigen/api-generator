@@ -109,7 +109,8 @@ public final class PageRefFullImpl implements PageRefFull {
 	/** {@inheritDoc} */
 	@Override
 	public PageTitle withoutHash() {
-		return PageRef.of(site, title.withoutHash());
+		return PageRef.of(site, MWTitle.of(title.getInterwiki(), title.getNs(),
+			title.getName(), null));
 	}
 
 	/** {@inheritDoc} */

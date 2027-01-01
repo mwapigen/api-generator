@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
  */
 @JsonDeserialize(as = PageTitleImpl.class)
 @JsonSerialize(as = PageTitleImpl.class)
-public sealed interface PageTitle extends PageRef, MWTitle
+public sealed interface PageTitle extends PageRef, MWTitleLike
 		permits PageTitleImpl, PageRefFull {
 
 	/**
@@ -138,7 +138,7 @@ public sealed interface PageTitle extends PageRef, MWTitle
 	 * natural title order.
 	 */
 	@Override
-	default int compareTo(MWTitle o) {
+	default int compareTo(MWTitleLike o) {
 		Objects.requireNonNull(o, "o");
 		if(o instanceof PageTitle p) {
 			int res = Integer.compare(getSite().ordinal(), p.getSite().ordinal());

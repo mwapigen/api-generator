@@ -117,7 +117,8 @@ public final class PageTitleImpl implements PageTitle {
 	public PageTitle withoutHash() {
 		if(title.getHash() == null)
 			return this;
-		return new PageTitleImpl(site, title.withoutHash());
+		return new PageTitleImpl(site, MWTitle.of(title.getInterwiki(), title.getNs(),
+			title.getName(), null));
 	}
 
 	/** {@inheritDoc} */

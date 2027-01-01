@@ -521,9 +521,13 @@ class ResponseTemplateTest {
 			.findFirst().orElseThrow();
 		var actionSource = ProjectWriter.formatJava(
 			GenParam.template(cfg, action, PACKAGE).render(StringBuilderOutput.FACTORY).toString());
-		assertTrue(actionSource.contains("MainActionModule<RESPONSE extends ApiResponse>"),
+		assertTrue(actionSource.contains("package " + PACKAGE + ".action.parameters;"),
+			actionSource);
+		assertTrue(actionSource.contains(
+			"public static sealed interface MainActionModule<RESPONSE extends ApiResponse>"),
 			actionSource);
 		assertTrue(actionSource.contains("extends Module<RESPONSE>"), actionSource);
+		assertTrue(actionSource.contains("permits "), actionSource);
 		assertFalse(actionSource.contains("ResponseAction"), actionSource);
 	}
 
@@ -550,10 +554,14 @@ class ResponseTemplateTest {
 		assertTrue(pageRef.contains("permits PageId, PageTitle"));
 		assertTrue(pageRef.contains("Site getSite()"));
 		var mwTitle = readResource("/runtime/common/pageref/MWTitle.java.tpl");
-		assertTrue(mwTitle.contains("public sealed interface MWTitle extends MWRef, Comparable<MWTitle>"));
-		assertTrue(mwTitle.contains("permits MWTitleImpl, PageTitle"));
-		var mwTitleImpl = readResource("/runtime/common/pageref/MWTitleImpl.java.tpl");
-		assertTrue(mwTitleImpl.contains("public final class MWTitleImpl implements MWTitle"));
+		assertTrue(mwTitle.contains("public final class MWTitle implements MWTitleLike"));
+		assertTrue(mwTitle.contains("public MWTitle withNS(NS ns)"));
+		var mwTitleLike = readResource("/runtime/common/pageref/MWTitleLike.java.tpl");
+		assertTrue(mwTitleLike.contains(
+			"public sealed interface MWTitleLike extends MWRef, Comparable<MWTitleLike>"));
+		assertTrue(mwTitleLike.contains("permits MWTitle, PageTitle"));
+		var pageTitle = readResource("/runtime/common/pageref/PageTitle.java.tpl");
+		assertTrue(pageTitle.contains("public sealed interface PageTitle extends PageRef, MWTitleLike"));
 		var shared = readResource("/runtime/common/pageref/MWRef.java.tpl");
 		assertTrue(shared.contains("MWTitle toMWTitle(PageIdResolver client)"));
 		assertTrue(executor.contains("public synchronized @Nullable PageId resolvePageId("));
@@ -574,6 +582,10 @@ class ResponseTemplateTest {
 		var pageTitleClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageTitle");
 		var pageRefFullClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRefFull");
 		var mwTitleClass = loader.loadClass(PACKAGE + ".common.pageref." + "MWTitle");
+		var mwTitleLikeClass = loader.loadClass(PACKAGE + ".common.pageref." + "MWTitleLike");
+		assertTrue(mwTitleLikeClass.isAssignableFrom(mwTitleClass), "MWTitle is title-like");
+		assertTrue(mwTitleLikeClass.isAssignableFrom(pageTitleClass), "PageTitle is title-like");
+		assertFalse(mwTitleClass.isAssignableFrom(pageTitleClass), "PageTitle is not an MWTitle");
 		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
 		var resolverClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageIdResolver");
 		var ofBoth = pageRefClass.getMethod("of", siteClass, int.class, String.class);
@@ -835,6 +847,10 @@ class ResponseTemplateTest {
 		assertTrue(((Comparable) foo).compareTo(fooUpper) > 0);
 		assertTrue(((Comparable) categoryFoo).compareTo(foo) > 0);
 		assertTrue(((Comparable) foo).compareTo(categoryFoo) < 0);
+
+		var mainNs = Enum.valueOf((Class) nsClass, "MAIN");
+		var renamed = call(title, new Class<?>[] {nsClass}, "withNS", mainNs);
+		assertEquals("Foo Bar", call(renamed, "toFullTitle"));
 
 		// PageTitle delegates to the wrapped site-independent title
 		var pageRefClass = loader.loadClass(PACKAGE + ".common.pageref." + "PageRef");

@@ -14,9 +14,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`TITLE#NAMESPACE_ID#INTERWIKI#HASH`).
 - Generated repositories now include a `.gitignore` ignoring `/target/`,
   `/.settings`, `.classpath`, and `.project`.
+- Added the sealed `MWTitleLike` interface with the shared non-static title
+  operations of `MWTitle`; both `MWTitle` and `PageTitle` implement
+  `MWTitleLike`, and `PageTitle` no longer extends `MWTitle`. `MWTitle` is now
+  a final class (merging `MWTitleImpl`) and its `withNS` returns `MWTitle`.
 
 ### Changed
 
+- Generated clients are now named JPMS modules (`module-info.java` exporting
+  all generated packages and opening them to Jackson). This allows submodule
+  `*Module` interfaces in `action.parameters` to be sealed over the final
+  generated module classes in `action.modules`.
 - When regenerating in a git repository, `ProjectWriter` now removes only tracked
   files (via `git ls-files`), preserving `.git`, `config.yaml`, and any files ignored
   by git (such as `/target/` and Eclipse project metadata).

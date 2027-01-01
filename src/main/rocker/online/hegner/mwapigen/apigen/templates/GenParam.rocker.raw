@@ -44,7 +44,11 @@ public enum @p.getJavaType() {
 	}
 	private final java.util.EnumSet<Site> supportedSites;
 	@if(p.isSubmodule()) {
+		@if(!p.getEnumValues().isEmpty()) {
+		public static sealed interface @p.getJavaModuleType()<RESPONSE extends ApiResponse> extends Module<RESPONSE> permits @(p.getReferencedModuleNames()) {}
+		} else {
 		public static interface @p.getJavaModuleType()<RESPONSE extends ApiResponse> extends Module<RESPONSE> {}
+		}
 
 		@*
 		public static @p.getJavaType() fromType(@p.getJavaModuleType() @p.getSafeName()) @{
