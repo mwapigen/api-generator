@@ -43,7 +43,7 @@ java -jar target/api-generator-*.jar \
 - Quick generated-client compile without Checker overhead: `mvn -f output/<name>/pom.xml -P '!nullness' clean compile`. Omit the profile for the full nullness-checked build.
 - `--date yyyyMMdd` overrides the client version; `--cache-dir` caches raw MediaWiki responses by URL hash.
 - `output/` and `.cache/` are gitignored. Never hand-edit generated output; change templates and regenerate.
-- `ProjectWriter.write` deletes `--out` before writing. Do not point it at a directory you want to preserve.
+- In git repositories, `ProjectWriter` removes only tracked files (via `git ls-files`) before regenerating, preserving `.git`, `config.yaml`, and all git-ignored files (e.g. `target/`, Eclipse metadata). In non-git directories, it cleans everything except `config.yaml`.
 
 ## Architecture
 

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- When regenerating in a git repository, `ProjectWriter` now removes only tracked
+  files (via `git ls-files`), preserving `.git`, `config.yaml`, and any files ignored
+  by git (such as `/target/` and Eclipse project metadata).
 - Removed MediaWiki response caching from `.github/workflows/regenerate.yml`
   so that client regeneration workflows always fetch fresh API schemas and
   detect upstream MediaWiki changes.

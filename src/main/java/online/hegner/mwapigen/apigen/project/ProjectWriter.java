@@ -116,17 +116,7 @@ public class ProjectWriter {
 		var pkg = cfg.pkg();
 		var version = cfg.version(datePart);
 		Files.createDirectories(outDir);
-		// Keep Eclipse's project metadata and client config across regenerations; delete
-		// everything else so removed generated files do not linger.
-		try (var children = Files.list(outDir)) {
-			for (var child : children.toList()) {
-				var name = child.getFileName().toString();
-				if (".settings".equals(name) || ".classpath".equals(name) || ".project".equals(name)
-						|| "config.yaml".equals(name))
-					continue;
-				FileUtils.deleteQuietly(child.toFile());
-			}
-		}
+		cleanOutputDirectory(outDir);
 
 		// pom: {{...}} tokens are substituted at generation time, ${...}
 		// version properties were resolved by Maven filtering at generator
@@ -287,6 +277,73 @@ public class ProjectWriter {
 			GenReadme.template(cfg, pkg, version)
 				.render(StringBuilderOutput.FACTORY)
 				.toString().stripLeading());
+	}
+
+	private void cleanOutputDirectory(Path outDir) throws IOException {
+		if (isGitRepo(outDir) && cleanGitTrackedFiles(outDir)) {
+			pruneEmptyDirectories(outDir.resolve("src/main/java"));
+			return;
+		}
+		try (var children = Files.list(outDir)) {
+			for (var child : children.toList()) {
+				var name = child.getFileName().toString();
+				if ("config.yaml".equals(name))
+					continue;
+				FileUtils.deleteQuietly(child.toFile());
+			}
+		}
+	}
+
+	static boolean isGitRepo(Path outDir) {
+		return Files.exists(outDir.resolve(".git"));
+	}
+
+	private boolean cleanGitTrackedFiles(Path outDir) {
+		try {
+			var process = new ProcessBuilder("git", "-C", outDir.toAbsolutePath().toString(), "ls-files", "-z")
+				.redirectError(ProcessBuilder.Redirect.DISCARD)
+				.start();
+			var bytes = process.getInputStream().readAllBytes();
+			int exitCode = process.waitFor();
+			if (exitCode != 0) {
+				log.warn("git ls-files exited with code {}", exitCode);
+				return false;
+			}
+			var output = new String(bytes, StandardCharsets.UTF_8);
+			if (!output.isEmpty()) {
+				var files = output.split("\0");
+				for (var file : files) {
+					if (file.isBlank() || "config.yaml".equals(file))
+						continue;
+					var path = outDir.resolve(file);
+					Files.deleteIfExists(path);
+				}
+			}
+			return true;
+		} catch (Exception e) {
+			log.warn("Failed to clean git tracked files: {}", e.getMessage());
+			return false;
+		}
+	}
+
+	private void pruneEmptyDirectories(Path dir) {
+		if (!Files.isDirectory(dir))
+			return;
+		try (var stream = Files.walk(dir)) {
+			var dirs = stream
+				.filter(Files::isDirectory)
+				.sorted((a, b) -> Integer.compare(b.getNameCount(), a.getNameCount()))
+				.toList();
+			for (var d : dirs) {
+				if (d.equals(dir))
+					continue;
+				try (var entries = Files.list(d)) {
+					if (entries.findFirst().isEmpty()) {
+						Files.deleteIfExists(d);
+					}
+				} catch (IOException ignored) {}
+			}
+		} catch (IOException ignored) {}
 	}
 
 	private void writeFormatted(Path target, com.fizzed.rocker.RockerModel model)

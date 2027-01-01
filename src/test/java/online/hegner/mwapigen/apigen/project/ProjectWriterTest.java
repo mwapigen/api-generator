@@ -295,24 +295,69 @@ class ProjectWriterTest {
 	}
 
 	@Test
-	void preservesEclipseMetadataWhenRegenerating(@TempDir Path tmp) throws IOException {
+	void preservesConfigInNonGitDirectory(@TempDir Path tmp) throws IOException {
 		var outDir = tmp.resolve("client");
-		var settings = outDir.resolve(".settings");
-		Files.createDirectories(settings);
-		Files.writeString(settings.resolve("org.eclipse.core.resources.prefs"), "encoding/<project>=UTF-8\n");
-		Files.writeString(outDir.resolve(".classpath"), "<classpath/>\n");
-		Files.writeString(outDir.resolve(".project"), "<projectDescription/>\n");
+		Files.createDirectories(outDir);
 		Files.writeString(outDir.resolve("config.yaml"), "name: testwiki\n");
 		Files.writeString(outDir.resolve("stale.txt"), "remove me");
 		var info = APIInfo.create(cfg.wikis(),
 			List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
 		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
-		assertEquals("encoding/<project>=UTF-8\n",
-			Files.readString(settings.resolve("org.eclipse.core.resources.prefs")));
-		assertEquals("<classpath/>\n", Files.readString(outDir.resolve(".classpath")));
-		assertEquals("<projectDescription/>\n", Files.readString(outDir.resolve(".project")));
 		assertEquals("name: testwiki\n", Files.readString(outDir.resolve("config.yaml")));
 		assertFalse(Files.exists(outDir.resolve("stale.txt")), "other stale files are still removed");
+		assertTrue(Files.exists(outDir.resolve("pom.xml")));
+	}
+
+	@Test
+	void removesTrackedFilesPreservingGitAndIgnored(@TempDir Path tmp) throws Exception {
+		var outDir = tmp.resolve("client");
+		Files.createDirectories(outDir);
+		new ProcessBuilder("git", "init", "-b", "main", outDir.toString())
+			.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+			.redirectError(ProcessBuilder.Redirect.DISCARD)
+			.start().waitFor();
+		new ProcessBuilder("git", "-C", outDir.toString(), "config", "user.name", "Test")
+			.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+			.redirectError(ProcessBuilder.Redirect.DISCARD)
+			.start().waitFor();
+		new ProcessBuilder("git", "-C", outDir.toString(), "config", "user.email", "test@example.com")
+			.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+			.redirectError(ProcessBuilder.Redirect.DISCARD)
+			.start().waitFor();
+
+		Files.writeString(outDir.resolve(".gitignore"), "/target/\n/.settings\n.classpath\n.project\n*.ignored\n");
+		Files.writeString(outDir.resolve("config.yaml"), "name: testwiki\n");
+		Files.writeString(outDir.resolve("old-tracked.txt"), "delete me\n");
+		new ProcessBuilder("git", "-C", outDir.toString(), "add", ".gitignore", "config.yaml", "old-tracked.txt")
+			.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+			.redirectError(ProcessBuilder.Redirect.DISCARD)
+			.start().waitFor();
+		new ProcessBuilder("git", "-C", outDir.toString(), "commit", "-m", "init")
+			.redirectOutput(ProcessBuilder.Redirect.DISCARD)
+			.redirectError(ProcessBuilder.Redirect.DISCARD)
+			.start().waitFor();
+
+		var settings = outDir.resolve(".settings");
+		Files.createDirectories(settings);
+		Files.writeString(settings.resolve("prefs"), "keep\n");
+		Files.writeString(outDir.resolve(".classpath"), "keep\n");
+		Files.writeString(outDir.resolve(".project"), "keep\n");
+		Files.writeString(outDir.resolve("custom.ignored"), "keep\n");
+		var targetDir = outDir.resolve("target");
+		Files.createDirectories(targetDir);
+		Files.writeString(targetDir.resolve("build.artifact"), "keep\n");
+
+		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
+		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+
+		assertTrue(Files.isDirectory(outDir.resolve(".git")), ".git must be preserved");
+		assertEquals("name: testwiki\n", Files.readString(outDir.resolve("config.yaml")));
+		assertFalse(Files.exists(outDir.resolve("old-tracked.txt")), "tracked file should be deleted");
+		assertTrue(Files.exists(settings.resolve("prefs")), ".settings must be preserved");
+		assertTrue(Files.exists(outDir.resolve(".classpath")), ".classpath must be preserved");
+		assertTrue(Files.exists(outDir.resolve(".project")), ".project must be preserved");
+		assertTrue(Files.exists(outDir.resolve("custom.ignored")), "git-ignored file must be preserved");
+		assertTrue(Files.exists(targetDir.resolve("build.artifact")), "target/ must be preserved");
 		assertTrue(Files.exists(outDir.resolve("pom.xml")));
 	}
 
