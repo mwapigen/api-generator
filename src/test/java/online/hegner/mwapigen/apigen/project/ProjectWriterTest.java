@@ -108,6 +108,21 @@ class ProjectWriterTest {
 	}
 
 	@Test
+	void writesGitignore(@TempDir Path tmp) throws IOException {
+		var outDir = tmp.resolve("client");
+		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
+		new ProjectWriter().write(cfg, outDir, "20261210", info, new LinkedHashMap<>());
+
+		var gitignore = Files.readString(outDir.resolve(".gitignore"));
+		assertEquals("""
+			/target/
+			/.settings
+			.classpath
+			.project
+			""", gitignore);
+	}
+
+	@Test
 	void writesChangelog(@TempDir Path tmp) throws IOException {
 		var outDir = tmp.resolve("client");
 		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
@@ -264,6 +279,7 @@ class ProjectWriterTest {
 		assertFalse(readme.contains("new MediaWikiClient(Site.PF, \"MyBot\""));
 		assertTrue(readme.contains("UnsupportedModuleException"));
 		assertTrue(Files.exists(outDir.resolve("lombok.config")));
+		assertTrue(Files.exists(outDir.resolve(".gitignore")));
 		assertTrue(Files.exists(pkgDir.resolve("package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("common/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("common/pageref/package-info.java")));
@@ -285,6 +301,8 @@ class ProjectWriterTest {
 		Files.createDirectories(settings);
 		Files.writeString(settings.resolve("org.eclipse.core.resources.prefs"), "encoding/<project>=UTF-8\n");
 		Files.writeString(outDir.resolve(".classpath"), "<classpath/>\n");
+		Files.writeString(outDir.resolve(".project"), "<projectDescription/>\n");
+		Files.writeString(outDir.resolve("config.yaml"), "name: testwiki\n");
 		Files.writeString(outDir.resolve("stale.txt"), "remove me");
 		var info = APIInfo.create(cfg.wikis(),
 			List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
@@ -292,6 +310,8 @@ class ProjectWriterTest {
 		assertEquals("encoding/<project>=UTF-8\n",
 			Files.readString(settings.resolve("org.eclipse.core.resources.prefs")));
 		assertEquals("<classpath/>\n", Files.readString(outDir.resolve(".classpath")));
+		assertEquals("<projectDescription/>\n", Files.readString(outDir.resolve(".project")));
+		assertEquals("name: testwiki\n", Files.readString(outDir.resolve("config.yaml")));
 		assertFalse(Files.exists(outDir.resolve("stale.txt")), "other stale files are still removed");
 		assertTrue(Files.exists(outDir.resolve("pom.xml")));
 	}

@@ -25,9 +25,16 @@ java -jar target/api-generator-*.jar \
   --cache-dir .cache/api
 ```
 
-- **After every change, rebuild the CLI and regenerate and compile the local test client** (`output/testwiki` from `src/test/resources/config-valid.yaml`). Use `--skip-compile-check` during generation and compile the generated project explicitly:
+- **After each change you must regenerate output/ttrpghistory and output/wikipedia and compile+test them.** Rebuild the CLI first, then regenerate and test both clients:
   ```bash
   mvn -q -DskipTests clean package
+  java -jar target/api-generator-*.jar --config output/ttrpghistory/config.yaml --out output/ttrpghistory --cache-dir .cache/api --skip-compile-check
+  mvn -f output/ttrpghistory/pom.xml clean test
+  java -jar target/api-generator-*.jar --config output/wikipedia/config.yaml --out output/wikipedia --cache-dir .cache/api --skip-compile-check
+  mvn -f output/wikipedia/pom.xml clean test
+  ```
+- Local test client quick generation (`output/testwiki` from `src/test/resources/config-valid.yaml`):
+  ```bash
   java -jar target/api-generator-*.jar --config src/test/resources/config-valid.yaml --out output/testwiki --cache-dir .cache/api --skip-compile-check
   mvn -q -f output/testwiki/pom.xml -P '!nullness' clean compile
   ```

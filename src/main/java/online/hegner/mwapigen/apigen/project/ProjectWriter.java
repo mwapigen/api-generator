@@ -116,12 +116,13 @@ public class ProjectWriter {
 		var pkg = cfg.pkg();
 		var version = cfg.version(datePart);
 		Files.createDirectories(outDir);
-		// Keep Eclipse's project metadata across regenerations; delete
+		// Keep Eclipse's project metadata and client config across regenerations; delete
 		// everything else so removed generated files do not linger.
 		try (var children = Files.list(outDir)) {
 			for (var child : children.toList()) {
 				var name = child.getFileName().toString();
-				if (".settings".equals(name) || ".classpath".equals(name))
+				if (".settings".equals(name) || ".classpath".equals(name) || ".project".equals(name)
+						|| "config.yaml".equals(name))
 					continue;
 				FileUtils.deleteQuietly(child.toFile());
 			}
@@ -155,6 +156,13 @@ public class ProjectWriter {
 			config.stopBubbling = true
 			lombok.copyableAnnotations += org.jspecify.annotations.Nullable
 			lombok.copyableAnnotations += org.jspecify.annotations.NonNull
+			""");
+
+		Files.writeString(outDir.resolve(".gitignore"), """
+			/target/
+			/.settings
+			.classpath
+			.project
 			""");
 
 		var srcRoot = outDir.resolve("src/main/java");
