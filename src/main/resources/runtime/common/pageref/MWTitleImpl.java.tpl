@@ -79,6 +79,39 @@ public final class MWTitleImpl implements MWTitle {
 	}
 
 	/**
+	 * Creates a title from its parsed components.
+	 */
+	public static MWTitleImpl of(@Nullable Interwiki interwiki, NS ns, String name,
+			@Nullable String hash) {
+		Objects.requireNonNull(ns, "ns");
+		Objects.requireNonNull(name, "name");
+		return new MWTitleImpl(interwiki, ns, normalizeName(name), hash);
+	}
+
+	/**
+	 * Parses a Semantic MediaWiki object ID of the form
+	 * {@code TITLE#NAMESPACE_ID#INTERWIKI#HASH} (see {@code SMW\HashBuilder}).
+	 * The title and hash use database-key underscores, which are normalized to
+	 * spaces in the title name.
+	 */
+	public static MWTitleImpl fromSemanticId(String semanticId) {
+		var id = Objects.requireNonNull(semanticId, "semanticId");
+		var parts = id.split("#", 4);
+		if(parts.length != 4)
+			throw new IllegalArgumentException("Invalid semantic ID: "+id);
+		NS ns;
+		try {
+			ns = NS.fromId(Integer.parseInt(parts[1].strip()));
+		} catch(NumberFormatException e) {
+			throw new IllegalArgumentException("Invalid namespace id in semantic ID: "+id, e);
+		}
+		var interwikiPrefix = parts[2].strip();
+		var interwiki = interwikiPrefix.isEmpty() ? null : Interwiki.fromPrefix(interwikiPrefix);
+		var hash = parts[3].strip();
+		return of(interwiki, ns, parts[0], hash.isEmpty() ? null : hash);
+	}
+
+	/**
 	 * Accepts both JSON representations used by MediaWiki: a plain string with
 	 * namespace prefix (e.g. {@code "Category:Foo"}) and an object with the
 	 * namespace in a separate field (e.g. {@code {"ns":14,"title":"Foo"}}).

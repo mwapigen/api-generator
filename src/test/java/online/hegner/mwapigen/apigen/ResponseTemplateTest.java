@@ -788,6 +788,35 @@ class ResponseTemplateTest {
 		assertEquals("Foo Bar", call(explicitTitle, "getName"));
 		assertEquals("Baz_Qux", call(explicitTitle, "getHash"));
 
+		var interwikiClass = loader.loadClass(PACKAGE + ".common.Interwiki");
+		var ofParts = mwTitleClass.getMethod("of", interwikiClass, nsClass, String.class, String.class);
+		var fromSemanticId = mwTitleClass.getMethod("fromSemanticId", String.class);
+		var pfw = Enum.valueOf((Class) interwikiClass, "PFW");
+		var parts = ofParts.invoke(null, pfw, ns, "Foo_Bar", "Baz");
+		assertEquals("pfw:Category:Foo Bar#Baz", call(parts, "toFullTitle"));
+		assertEquals("Foo Bar", call(parts, "getName"));
+		assertEquals("Baz", call(parts, "getHash"));
+
+		var semantic = fromSemanticId.invoke(null,
+			"The_Fabric_of_Reality#128##_99377c17e2b2547af24ddf44786e1f73");
+		assertEquals("The Fabric of Reality", call(semantic, "getName"));
+		assertEquals(128, ((Number) call(call(semantic, "getNs"), "getId")).intValue());
+		assertNull(call(semantic, "getInterwiki"));
+		assertEquals("_99377c17e2b2547af24ddf44786e1f73", call(semantic, "getHash"));
+		assertEquals("Facts:The Fabric of Reality#_99377c17e2b2547af24ddf44786e1f73",
+			call(semantic, "toFullTitle"));
+		var semanticWithInterwiki = fromSemanticId.invoke(null, "Some_Page#14#PFW#Frag");
+		assertEquals("pfw:Category:Some Page#Frag", call(semanticWithInterwiki, "toFullTitle"));
+		var semanticWithoutHash = fromSemanticId.invoke(null, "Some_Page#0##");
+		assertEquals("Some Page", call(semanticWithoutHash, "toFullTitle"));
+		assertNull(call(semanticWithoutHash, "getHash"));
+		var invalidSemantic = assertThrows(java.lang.reflect.InvocationTargetException.class,
+			() -> fromSemanticId.invoke(null, "Some_Page#999999##"));
+		assertInstanceOf(IllegalArgumentException.class, invalidSemantic.getCause());
+		invalidSemantic = assertThrows(java.lang.reflect.InvocationTargetException.class,
+			() -> fromSemanticId.invoke(null, "Some_Page"));
+		assertInstanceOf(IllegalArgumentException.class, invalidSemantic.getCause());
+
 		// equal titles share a hash code; interwiki is part of identity and ordering
 		assertEquals(title, of.invoke(null, "Category:Foo Bar"));
 		assertEquals(title.hashCode(), of.invoke(null, "Category:Foo Bar").hashCode());
@@ -1040,7 +1069,7 @@ class ResponseTemplateTest {
 		var query = new DTOs.GenAPIQuery();
 		var namespaces = new LinkedHashMap<Integer, DTOs.GenAPINamespace>();
 		for (var e : Map.of(0, "Main", 1, "Talk", 2, "User", 4, "Project",
-			6, "File", 10, "Template", 14, "Category").entrySet()) {
+			6, "File", 10, "Template", 14, "Category", 128, "Facts").entrySet()) {
 			var ns = new DTOs.GenAPINamespace();
 			ns.setId(e.getKey());
 			ns.setName(e.getValue());

@@ -46,6 +46,32 @@ public sealed interface MWTitle extends MWRef, Comparable<MWTitle>
 	}
 
 	/**
+	 * Creates a title from its parsed components.
+	 *
+	 * @param interwiki the interwiki prefix, or {@code null} for a local title
+	 * @param ns the namespace
+	 * @param name the title name
+	 * @param hash the fragment, or {@code null} when absent
+	 * @return the created title
+	 */
+	public static MWTitle of(@Nullable Interwiki interwiki, NS ns, String name,
+			@Nullable String hash) {
+		return MWTitleImpl.of(interwiki, ns, name, hash);
+	}
+
+	/**
+	 * Parses a Semantic MediaWiki object ID of the form
+	 * {@code TITLE#NAMESPACE_ID#INTERWIKI#HASH}. The title and hash are stored
+	 * in database-key form, with underscores instead of spaces.
+	 *
+	 * @param semanticId the Semantic MediaWiki object ID
+	 * @return the parsed title
+	 */
+	public static MWTitle fromSemanticId(String semanticId) {
+		return MWTitleImpl.fromSemanticId(semanticId);
+	}
+
+	/**
 	 * Accepts both JSON representations used by MediaWiki: a plain string with
 	 * namespace prefix (e.g. {@code "Category:Foo"}) and an object with the
 	 * namespace in a separate field (e.g. {@code {"ns":14,"title":"Foo"}}).

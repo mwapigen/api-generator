@@ -220,7 +220,9 @@ The client is sorted into a few packages:
     `MWTitle` share `MWRef`, accepted by generated requests.
     Create references with `api.page("Title")`, `api.page(123)` or
     `api.page(123, "Title")`, or `PageRef.of(Site.PF, "Title")` and
-    `MWTitle.of("Title")`. `PageId.toTitle(client)` and `PageTitle.toId(client)` resolve the
+    `MWTitle.of("Title")`. `MWTitle` also exposes a creator for its parsed
+    components and `MWTitle.fromSemanticId("Title#0##")` for Semantic MediaWiki
+    object IDs. `PageId.toTitle(client)` and `PageTitle.toId(client)` resolve the
     missing half through the per-executor `PageCache` (`title → id` and `id → title`).
   - `NS` — the merged namespaces of all covered sites (with per-site localized
     aliases where they differ).
