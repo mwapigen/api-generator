@@ -295,8 +295,20 @@ public class APIModule {
 			case "delete" -> "DeleteResponse";
 			case "upload" -> "UploadResponse";
 			case "userrights" -> "UserrightsResponse";
+			case "smwbrowse" -> "SmwbrowseResponse";
 			default -> null;
 		};
+	}
+
+	/**
+	 * The top-level JSON field holding this action's result, or null when it
+	 * is the action name. Semantic MediaWiki's smwbrowse returns its result
+	 * under {@code query} for every browse mode.
+	 */
+	public String getResponseKey() {
+		if("smwbrowse".equals(path))
+			return "query";
+		return null;
 	}
 
 	/** pure derivation of the module's Java class name from its path */

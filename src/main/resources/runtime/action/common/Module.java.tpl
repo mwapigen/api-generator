@@ -43,6 +43,15 @@ public interface Module<RESPONSE extends ApiResponse> {
 		return null;
 	}
 
+	/**
+	 * Returns the top-level JSON field holding this action's result, or
+	 * {@code null} to use the action name. Actions such as {@code smwbrowse}
+	 * return their result under {@code query} instead of their action name.
+	 */
+	public default @Nullable String responseKey() {
+		return null;
+	}
+
 	/** the continuation key this module emits (e.g. {@code accontinue}), or null */
 	public default @Nullable String continuationKey() {
 		return null;

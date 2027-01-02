@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MWTitle.fromSemanticId(String)` for parsing Semantic MediaWiki object IDs
   (`TITLE#NAMESPACE_ID#INTERWIKI#HASH`). `MWTitle.of(String)` parses strings
   containing exactly three `#` characters via `fromSemanticId`.
+- Added typed `SmwbrowseResponse` deserialization for Semantic MediaWiki's
+  `action=smwbrowse` results, including `SMWPropertyType`, `SMWDataItem`,
+  `SMWPropertyData`, `SMWSubject`, `SMWGeoCoord` and `WikiDate`. Subobject
+  (`sobj`) entries replace data items referencing their subject ids, and data
+  item values are converted according to their type. These runtime classes are
+  only emitted into generated clients that support the `smwbrowse` module.
 - Generated repositories now include a `.gitignore` ignoring `/target/`,
   `/.settings`, `.classpath`, and `.project`.
 - Added the sealed `MWTitleLike` interface with the shared non-static title

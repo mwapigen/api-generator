@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import org.apache.commons.io.FileUtils;
@@ -60,6 +61,16 @@ import lombok.extern.slf4j.Slf4j;
  */
 @Slf4j
 public class ProjectWriter {
+
+	/** runtime templates that are only emitted when the smwbrowse module exists */
+	private static final Set<String> SMWBROWSE_TEMPLATES = Set.of(
+		"runtime/action/responses/SMWDataItem.java.tpl",
+		"runtime/action/responses/SMWGeoCoord.java.tpl",
+		"runtime/action/responses/SMWPropertyData.java.tpl",
+		"runtime/action/responses/SMWPropertyType.java.tpl",
+		"runtime/action/responses/SMWSubject.java.tpl",
+		"runtime/action/responses/SmwbrowseResponse.java.tpl",
+		"runtime/common/WikiDate.java.tpl");
 
 	private final boolean runDelombok;
 
@@ -178,7 +189,11 @@ public class ProjectWriter {
 		// The resource subdirectories map 1:1 to the output packages
 		// (common/, responses/); ApiExecutor and MediaWikiClient land in the
 		// root package next to the generated Site enum.
+		var hasSmwbrowse = modules != null
+			&& modules.values().stream().anyMatch(m -> "smwbrowse".equals(m.getPath()));
 		for (var tpl : runtimeTemplates()) {
+			if(!hasSmwbrowse && SMWBROWSE_TEMPLATES.contains(tpl))
+				continue;
 			var rel = tpl.substring("runtime/".length()).replace(".tpl", "");
 			var target = pkgDir.resolve(rel);
 			Files.createDirectories(target.getParent());

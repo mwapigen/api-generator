@@ -242,7 +242,7 @@ class ProjectWriterTest {
 			"executors must delegate retries to the pluggable strategy");
 		assertTrue(executor.contains("PageCache pageCache"),
 			"executors must accept a configurable page cache");
-		// all 51 runtime templates at their expected locations
+		// the non-smwbrowse runtime templates at their expected locations
 		for (var rel : List.of("MediaWikiClient.java",
 			"action/ActionClient.java", "action/ActionExecutor.java",
 			"action/common/ActionExceptions.java", "action/common/JsonMerge.java",
@@ -332,9 +332,38 @@ class ProjectWriterTest {
 		assertTrue(Files.exists(pkgDir.resolve("action/modules/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/parameters/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("rest/package-info.java")));
+		// smwbrowse is not available, so its runtime classes are omitted
+		assertFalse(Files.exists(pkgDir.resolve("action/responses/SmwbrowseResponse.java")));
+		assertFalse(Files.exists(pkgDir.resolve("action/responses/SMWPropertyType.java")));
+		assertFalse(Files.exists(pkgDir.resolve("common/WikiDate.java")));
 		// total file count: 51 runtime + module-info + Site + 3 siteinfo enums
 		// + 2 modules + its param enum + 9 package-info files
 		assertEquals(68, countFiles(outDir, "src/main/java"));
+	}
+
+	@Test
+	void writesSmwbrowseRuntimeOnlyWhenModuleExists(@TempDir Path tmp) throws IOException {
+		var outDir = tmp.resolve("client");
+		var info = APIInfo.create(cfg.wikis(), List.of(siteinfo("pfwiki.com"), siteinfo("sfwiki.com")));
+		var modules = new LinkedHashMap<String, APIModule>();
+		var smwbrowse = module("smwbrowse",
+			param("browse", GenAPIParameterType.ENUM, List.of("subject")),
+			param("params", GenAPIParameterType.STRING, List.of()));
+		modules.put("smwbrowse", APIModule.create(perWikiBoth(smwbrowse), info));
+
+		new ProjectWriter(false).write(cfg, outDir, "20261210", info, modules);
+
+		var pkgDir = outDir.resolve("src/main/java/online/hegner/mwapigen/testwiki");
+		assertTrue(Files.exists(pkgDir.resolve("action/responses/SmwbrowseResponse.java")));
+		assertTrue(Files.exists(pkgDir.resolve("action/responses/SMWDataItem.java")));
+		assertTrue(Files.exists(pkgDir.resolve("action/responses/SMWGeoCoord.java")));
+		assertTrue(Files.exists(pkgDir.resolve("action/responses/SMWPropertyData.java")));
+		assertTrue(Files.exists(pkgDir.resolve("action/responses/SMWPropertyType.java")));
+		assertTrue(Files.exists(pkgDir.resolve("action/responses/SMWSubject.java")));
+		assertTrue(Files.exists(pkgDir.resolve("common/WikiDate.java")));
+		var generated = Files.readString(pkgDir.resolve("action/modules/Smwbrowse.java"));
+		assertTrue(generated.contains("implements Module<SmwbrowseResponse>"), generated);
+		assertTrue(generated.contains("public String responseKey()"), generated);
 	}
 
 	@Test

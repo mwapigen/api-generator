@@ -427,6 +427,116 @@ class ResponseTemplateTest {
 	}
 
 	@Test
+	void smwbrowseSubjectResponseResolvesSubobjectsAndParsesTypes() throws Exception {
+		var response = read("smwbrowse-subject.json", "SmwbrowseResponse");
+		var subject = call(response, "getSubject");
+		assertEquals("Absalom", call(subject, "getName"));
+		assertEquals(0, ((Number) call(call(subject, "getNs"), "getId")).intValue());
+		assertEquals("SMW\\Serializers\\SemanticDataSerializer", call(response, "getSerializer"));
+		assertEquals(2, ((Number) call(response, "getVersion")).intValue());
+
+		var data = list(response, "getData");
+		var properties = new LinkedHashMap<String, Object>();
+		for (var property : data)
+			properties.put((String) call(property, "getProperty"), property);
+
+		var traits = list(properties.get("Has_2e_trait"), "getDataItems");
+		assertEquals(2, traits.size());
+		assertEquals("TEXT", call(call(traits.getFirst(), "getType"), "name"));
+		assertEquals("N", call(traits.getFirst(), "getItem"));
+
+		var population = list(properties.get("Has_population"), "getDataItems");
+		assertInstanceOf(Long.class, call(population.get(0), "getItem"));
+		assertEquals(12345678901L, ((Number) call(population.get(0), "getItem")).longValue());
+		assertInstanceOf(Integer.class, call(population.get(1), "getItem"));
+		assertEquals(42, ((Number) call(population.get(1), "getItem")).intValue());
+		assertEquals(new java.math.BigDecimal("1.5"), call(population.get(2), "getItem"));
+
+		var capital = list(properties.get("Is_capital"), "getDataItems").getFirst();
+		assertEquals("BOOLEAN", call(call(capital, "getType"), "name"));
+		assertEquals(Boolean.TRUE, call(capital, "getItem"));
+
+		var coordinates = list(properties.get("Has_coordinates"), "getDataItems").getFirst();
+		assertEquals("GEOGRAPHIC_COORDINATES", call(call(coordinates, "getType"), "name"));
+		var coord = call(coordinates, "getItem");
+		assertEquals(30.888626, ((Number) call(coord, "getLatitude")).doubleValue(), 1e-9);
+		assertEquals(-0.2343082, ((Number) call(coord, "getLongitude")).doubleValue(), 1e-9);
+		assertNull(call(coord, "getAltitude"));
+
+		var founded = list(properties.get("Has_founded"), "getDataItems").getFirst();
+		assertEquals("DATE", call(call(founded, "getType"), "name"));
+		var date = call(founded, "getItem");
+		assertInstanceOf(java.time.temporal.Temporal.class, date);
+		assertEquals("2026-03-29T18:15:22", date.toString());
+
+		assertEquals("https://example.org/a",
+			call(list(properties.get("Has_website"), "getDataItems").getFirst(), "getItem"));
+
+		var related = list(properties.get("Has_related_page"), "getDataItems").getFirst();
+		assertEquals("PAGE", call(call(related, "getType"), "name"));
+		assertEquals("Absalom, City of Lost Omens", call(call(related, "getItem"), "getName"));
+		var relatedNs = call(call(related, "getItem"), "getNs");
+		assertEquals(128, ((Number) call(relatedNs, "getId")).intValue());
+
+		assertEquals("INVERSE",
+			call(call(properties.get("_INST"), "getDirection"), "name"));
+		assertEquals("Nations", call(call(list(properties.get("_INST"), "getDataItems")
+			.getFirst(), "getItem"), "getName"));
+
+		// sobj entries replace data items that reference their subject id
+		var ask = list(properties.get("_ASK"), "getDataItems").getFirst();
+		var askSubject = call(ask, "getItem");
+		assertEquals("SMWSubject", askSubject.getClass().getSimpleName());
+		assertEquals("Absalom", call(call(askSubject, "getSubject"), "getName"));
+		var askData = list(askSubject, "getData");
+		assertEquals("_ASKDE", call(askData.getFirst(), "getProperty"));
+		assertEquals(0, ((Number) call(list(askData.getFirst(), "getDataItems")
+			.getFirst(), "getItem")).intValue());
+
+		var sobj = list(properties.get("_SOBJ"), "getDataItems").getFirst();
+		var subobject = call(sobj, "getItem");
+		assertEquals("SMWSubject", subobject.getClass().getSimpleName());
+		var subData = list(subobject, "getData");
+		var nestedProperty = subData.stream()
+			.filter(p -> "_SOBJ".equals(callUnchecked(p, "getProperty")) || "Has_nested".equals(callUnchecked(p, "getProperty")))
+			.findFirst().orElseThrow();
+		assertEquals("Has_nested", call(nestedProperty, "getProperty"));
+		var nested = call(list(nestedProperty, "getDataItems").getFirst(), "getItem");
+		assertEquals("SMWSubject", nested.getClass().getSimpleName());
+		var nestedData = list(nested, "getData");
+		assertEquals("Nested_prop", call(nestedData.getFirst(), "getProperty"));
+		assertEquals("nested", call(list(nestedData.getFirst(), "getDataItems").getFirst(), "getItem"));
+
+		// non-subject browse modes keep the query value as-is
+		var responseClass = loader.loadClass(PACKAGE + ".action.responses.SmwbrowseResponse");
+		var listResponse = JSON.treeToValue(JSON.readTree("[\"A\",\"B\"]"), responseClass);
+		assertEquals(2, ((JsonNode) call(listResponse, "getValue")).size());
+	}
+
+	private static Object callUnchecked(Object target, String method) {
+		try {
+			return call(target, method);
+		} catch(Exception e) {
+			throw new RuntimeException(e);
+		}
+	}
+
+	@Test
+	void smwPropertyTypeLookupAndNumberConversions() throws Exception {
+		var typeClass = loader.loadClass(PACKAGE + ".action.responses.SMWPropertyType");
+		var ofInt = typeClass.getMethod("of", int.class);
+		var ofString = typeClass.getMethod("of", String.class);
+		assertEquals("NUMBER", ((Enum<?>) ofInt.invoke(null, 1)).name());
+		assertEquals("GEOGRAPHIC_COORDINATES", ((Enum<?>) ofInt.invoke(null, 7)).name());
+		assertEquals("PAGE", ((Enum<?>) ofInt.invoke(null, 9)).name());
+		assertEquals("PAGE", ((Enum<?>) ofString.invoke(null,
+			"http://semantic-mediawiki.org/swivt/1.0#_wpg")).name());
+		assertEquals("TEXT", ((Enum<?>) ofString.invoke(null, "_txt")).name());
+		assertThrows(java.lang.reflect.InvocationTargetException.class,
+			() -> ofInt.invoke(null, 999));
+	}
+
+	@Test
 	void anyJsonAllocatesUnknownFieldsLazilyAndExposesUnmodifiableMap() throws Exception {
 		var editClass = loader.loadClass(PACKAGE + ".action.responses.EditResponse");
 		var clean = JSON.treeToValue(JSON.readTree(Files.readString(FIXTURES.resolve("edit-success.json"))), editClass);

@@ -1,0 +1,141 @@
+{
+  "subject": "Absalom#0##",
+  "data": [
+    {
+      "property": "Has_2e_trait",
+      "dataitem": [
+        { "type": 2, "item": "N" },
+        { "type": 2, "item": "Metropolis" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "Has_population",
+      "dataitem": [
+        { "type": 1, "item": "12345678901" },
+        { "type": 1, "item": "42" },
+        { "type": 1, "item": "1.5" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "Is_capital",
+      "dataitem": [
+        { "type": 4, "item": "t" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "Has_coordinates",
+      "dataitem": [
+        { "type": 7, "item": "30.888626,-0.2343082" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "Has_founded",
+      "dataitem": [
+        { "type": 6, "item": "1/2026/3/29/18/15/22/0" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "Has_website",
+      "dataitem": [
+        { "type": 5, "item": "https://example.org/a" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "Has_related_page",
+      "dataitem": [
+        { "type": 9, "item": "Absalom,_City_of_Lost_Omens#128##" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "_ASK",
+      "dataitem": [
+        { "type": 9, "item": "Absalom#0##_QUERY7c1a474b90a9a8ed420d8cd43f5a3e14" }
+      ],
+      "direction": "direct"
+    },
+    {
+      "property": "_INST",
+      "dataitem": [
+        { "type": 9, "item": "Nations#14##" }
+      ],
+      "direction": "inverse"
+    },
+    {
+      "property": "_SOBJ",
+      "dataitem": [
+        { "type": 9, "item": "Absalom#0##_e344a5880c056b7e05f0e54ee3772d06" }
+      ],
+      "direction": "direct"
+    }
+  ],
+  "sobj": [
+    {
+      "subject": "Absalom#0##_QUERY7c1a474b90a9a8ed420d8cd43f5a3e14",
+      "data": [
+        {
+          "property": "_ASKDE",
+          "dataitem": [
+            { "type": 1, "item": "0" }
+          ],
+          "direction": "direct"
+        },
+        {
+          "property": "_ASKST",
+          "dataitem": [
+            { "type": 2, "item": "[[:Absalom]]" }
+          ],
+          "direction": "direct"
+        }
+      ]
+    },
+    {
+      "subject": "Absalom#0##_e344a5880c056b7e05f0e54ee3772d06",
+      "data": [
+        {
+          "property": "Has_name",
+          "dataitem": [
+            { "type": 2, "item": "Absalom" }
+          ],
+          "direction": "direct"
+        },
+        {
+          "property": "Is_capital",
+          "dataitem": [
+            { "type": 4, "item": "t" }
+          ],
+          "direction": "direct"
+        },
+        {
+          "property": "Has_nested",
+          "dataitem": [
+            { "type": 9, "item": "Absalom#0##_NESTED" }
+          ],
+          "direction": "direct"
+        }
+      ],
+      "sobj": [
+        {
+          "subject": "Absalom#0##_NESTED",
+          "data": [
+            {
+              "property": "Nested_prop",
+              "dataitem": [
+                { "type": 2, "item": "nested" }
+              ],
+              "direction": "direct"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "serializer": "SMW\\Serializers\\SemanticDataSerializer",
+  "version": 2
+}

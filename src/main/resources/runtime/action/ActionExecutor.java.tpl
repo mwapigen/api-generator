@@ -455,7 +455,12 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 				var mainAction = main.getAction();
 				if(mainAction == null)
 					throw new ApiException("Request has no main action");
-				var result = wrapper.get(mappedField==null?mainAction.getKey().getJsonValue():mappedField);
+				var resultKey = mappedField;
+				if(resultKey == null)
+					resultKey = action.responseKey();
+				if(resultKey == null)
+					resultKey = mainAction.getKey().getJsonValue();
+				var result = wrapper.get(resultKey);
 				return new RawRequestResult(wrapper, result);
 			});
 		};
