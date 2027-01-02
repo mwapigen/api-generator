@@ -18,7 +18,6 @@ import java.util.Map;
 
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaFileObject;
-import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -62,7 +61,7 @@ class RestTemplateTest {
 			var loader = compile(cfg, model, tmp);
 
 			var siteClass = loader.loadClass(PACKAGE + ".Site");
-			var site = Enum.valueOf((Class) siteClass, "EN");
+			var site = siteClass.getField("EN").get(null);
 			var retryClass = loader.loadClass(PACKAGE + ".common.Retry");
 			var retry = retryClass.getField("DEFAULT").get(null);
 			var transportClass = loader.loadClass(PACKAGE + ".common.HttpTransport");

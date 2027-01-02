@@ -18,18 +18,18 @@ import com.fizzed.rocker.runtime.StringBuilderOutput;
 import com.google.googlejavaformat.java.Formatter;
 import com.google.googlejavaformat.java.FormatterException;
 import com.google.googlejavaformat.java.JavaFormatterOptions;
+import com.google.googlejavaformat.java.RemoveUnusedImports;
 
 import io.github.classgraph.ClassGraph;
 import online.hegner.mwapigen.apigen.Config;
 import online.hegner.mwapigen.apigen.model.APIModule;
 import online.hegner.mwapigen.apigen.model.APIInfo;
 import online.hegner.mwapigen.apigen.rest.RestApiModel;
-import online.hegner.mwapigen.apigen.rest.RestModelClass;
-import online.hegner.mwapigen.apigen.rest.RestModule;
-import online.hegner.mwapigen.apigen.rest.RestOperation;
 import online.hegner.mwapigen.apigen.templates.GenInterwiki;
 import online.hegner.mwapigen.apigen.templates.GenModule;
+import online.hegner.mwapigen.apigen.templates.GenModuleInfo;
 import online.hegner.mwapigen.apigen.templates.GenNS;
+import online.hegner.mwapigen.apigen.templates.GenPackageInfo;
 import online.hegner.mwapigen.apigen.templates.GenRestModel;
 import online.hegner.mwapigen.apigen.templates.GenRestOperation;
 import online.hegner.mwapigen.apigen.templates.GenParam;
@@ -105,13 +105,22 @@ public class ProjectWriter {
 		return content.replace("{{PACKAGE}}", pkg);
 	}
 
-	/** formats Java source with google-java-format (AOSP, tabs); passthrough on failure */
+	/**
+	 * removes unused imports and formats Java source with google-java-format
+	 * (AOSP, tabs); passthrough on failure
+	 */
 	public static String formatJava(String source) {
+		var stripped = stripWhitespaceOnlyLines(source);
+		try {
+			stripped = RemoveUnusedImports.removeUnusedImports(stripped);
+		} catch (FormatterException e) {
+			log.warn("Failed removing unused imports: {}", e.getMessage());
+		}
 		try {
 			return new Formatter(JavaFormatterOptions.builder()
 				.style(JavaFormatterOptions.Style.AOSP)
 				.build())
-				.formatSource(stripWhitespaceOnlyLines(source))
+				.formatSource(stripped)
 				.replace("    ", "\t");
 		} catch (FormatterException e) {
 			log.warn("Failed formatting, emitting unformatted: {}", e.getMessage());
@@ -227,15 +236,11 @@ public class ProjectWriter {
 		Files.createDirectories(restDir);
 		for (var dir : List.of(pkgDir, commonDir, pageRefDir, actionDir, actionCommonDir,
 				actionParamsDir, actionModulesDir, actionResponsesDir, restDir)) {
-			var rel = pkgDir.relativize(dir).toString().replace('\\', '.');
-			var pkgName = rel.isEmpty() ? pkg : pkg + "." + rel.replace('/', '.');
+			var rel = pkgDir.relativize(dir).toString().replace('\\', '/').replace('/', '.');
+			var pkgName = rel.isEmpty() ? pkg : pkg + "." + rel;
 			Files.createDirectories(dir);
-			Files.writeString(dir.resolve("package-info.java"), """
-				@NullMarked
-				package %s;
-
-				import org.jspecify.annotations.NullMarked;
-				""".formatted(pkgName));
+			writeSource(dir.resolve("package-info.java"),
+				GenPackageInfo.template(pkgName, packageDescription(rel)));
 		}
 
 		writeSource(commonDir.resolve("NS.java"),
@@ -281,15 +286,11 @@ public class ProjectWriter {
 				for (var dir : source) {
 					if(!writtenPackages.add(dir.toString()))
 						continue;
-					var rel = pkgDir.relativize(dir).toString().replace('\\', '.');
-					var pkgName = rel.isEmpty() ? pkg : pkg + "." + rel.replace('/', '.');
+					var rel = pkgDir.relativize(dir).toString().replace('\\', '/').replace('/', '.');
+					var pkgName = rel.isEmpty() ? pkg : pkg + "." + rel;
 					Files.createDirectories(dir);
-					Files.writeString(dir.resolve("package-info.java"), """
-						@NullMarked
-						package %s;
-
-						import org.jspecify.annotations.NullMarked;
-						""".formatted(pkgName));
+					writeSource(dir.resolve("package-info.java"),
+						GenPackageInfo.template(pkgName, packageDescription(rel)));
 				}
 				for (var model : rm.getModels()) {
 					var modelSuffix = model.getPackageSuffix() == null || model.getPackageSuffix().isBlank()
@@ -418,24 +419,31 @@ public class ProjectWriter {
 				});
 		}
 		packages.sort(String::compareTo);
-		var sb = new StringBuilder();
-		sb.append("module ").append(pkg).append(" {\n");
-		sb.append("\trequires transitive com.fasterxml.jackson.annotation;\n");
-		sb.append("\trequires transitive tools.jackson.core;\n");
-		sb.append("\trequires transitive tools.jackson.databind;\n");
-		sb.append("\trequires org.apache.httpcomponents.client5.httpclient5;\n");
-		sb.append("\trequires org.apache.httpcomponents.core5.httpcore5;\n");
-		sb.append("\trequires org.apache.commons.lang3;\n");
-		sb.append("\trequires org.slf4j;\n");
-		sb.append("\trequires transitive org.jspecify;\n");
-		sb.append("\n");
-		for (var p : packages)
-			sb.append("\texports ").append(p).append(";\n");
-		sb.append("\n");
-		for (var p : packages)
-			sb.append("\topens ").append(p).append(" to tools.jackson.databind;\n");
-		sb.append("}\n");
-		Files.writeString(srcRoot.resolve("module-info.java"), sb.toString());
+		Files.writeString(srcRoot.resolve("module-info.java"),
+			formatJava(GenModuleInfo.template(pkg, packages)
+				.render(StringBuilderOutput.FACTORY).toString()));
+	}
+
+	private static String packageDescription(String rel) {
+		if(rel.isEmpty())
+			return "Root package of the generated MediaWiki API client, containing the {@link Site} enum.";
+		if(rel.startsWith("rest.endpoints."))
+			return "Generated REST API endpoints.";
+		if(rel.startsWith("rest.models."))
+			return "Generated REST API models.";
+		return switch (rel) {
+			case "common" -> "Types shared by the generated Action and REST API clients.";
+			case "common.pageref" ->
+				"Page reference types shared by the generated Action and REST API clients.";
+			case "action" -> "High-level facade and executor for the Action API.";
+			case "action.common" -> "Shared infrastructure used by generated Action API modules.";
+			case "action.parameters" ->
+				"Generated parameter value enums and submodule selectors for the Action API.";
+			case "action.modules" -> "Generated Action API modules.";
+			case "action.responses" -> "Generated Action API response models.";
+			case "rest" -> "High-level facade and executor for the REST API.";
+			default -> "Generated package for the MediaWiki API client.";
+		};
 	}
 
 	private void cleanOutputDirectory(Path outDir) throws IOException {

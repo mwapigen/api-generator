@@ -348,7 +348,7 @@ public class Generator {
 			if (values.isEmpty())
 				continue;
 			var array = JsonNodeFactory.instance.arrayNode();
-			values.forEach(v -> array.add(JsonNodeFactory.instance.textNode(v)));
+			values.forEach(v -> array.add(JsonNodeFactory.instance.stringNode(v)));
 			prop.setType(array);
 		}
 	}
@@ -380,7 +380,7 @@ public class Generator {
 				var values = param.getEnumValues();
 				if (values == null || values.isEmpty() || !groupNames.containsAll(values))
 					continue;
-				param.setType(JsonNodeFactory.instance.textNode(
+				param.setType(JsonNodeFactory.instance.stringNode(
 					DTOs.GenAPIParameter.GenAPIParameterType.GROUP.getJsonValue()));
 				param.setEnumValues(null);
 			}

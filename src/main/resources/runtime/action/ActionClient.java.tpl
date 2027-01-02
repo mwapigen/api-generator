@@ -142,7 +142,7 @@ public class ActionClient {
 	/**
 	 * Queries page properties for a page.
 	 */
-	public Page getPageProperties(MWRef page, QueryPropModule... props) throws ApiException {
+	public Page getPageProperties(MWRef page, QueryPropModule<?>... props) throws ApiException {
 		var q = Query.create()
 				.prop(props)
 				.titles(page);

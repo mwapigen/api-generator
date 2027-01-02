@@ -96,7 +96,8 @@ public class RestExecutor {
 			var completeRequest = builder.build();
 			HttpClientResponseHandler<RestResponseContext> handler = resp -> {
 				var entity = resp.getEntity();
-				byte[] body = entity == null ? new byte[0] : EntityUtils.toByteArray(entity);
+				byte[] body = entity == null ? new byte[0]
+					: EntityUtils.toByteArray(entity, Integer.MAX_VALUE);
 				@Nullable String contentType = entity == null ? null : entity.getContentType();
 				if(resp.getCode() >= 400)
 					throw error(resp.getCode(), body);

@@ -42,10 +42,10 @@ class ModelTest {
 		p.setEnumValues(enumValues);
 		switch (type) {
 			case ENUM -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.arrayNode()
-				.addAll(enumValues.stream().map(v -> tools.jackson.databind.node.JsonNodeFactory.instance.textNode(v))
+				.addAll(enumValues.stream().map(v -> tools.jackson.databind.node.JsonNodeFactory.instance.stringNode(v))
 					.collect(java.util.stream.Collectors.toList())));
-			case STRING -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.textNode("string"));
-			default -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.textNode(type.getJsonValue()));
+			case STRING -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.stringNode("string"));
+			default -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.stringNode(type.getJsonValue()));
 		}
 		return p;
 	}

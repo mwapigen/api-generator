@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.Nullable;
 
 import online.hegner.mwapigen.apigen.Config;
@@ -62,7 +63,7 @@ public class APIInfo {
 				: StringUtils.trimToNull(query.getGeneral().getGenerator());
 			var mediaWikiVersion = generator == null
 				? null
-				: StringUtils.removeStartIgnoreCase(generator, "MediaWiki ");
+				: Strings.CI.removeStart(generator, "MediaWiki ");
 			var extensions = new ArrayList<APIExtension>();
 			var seen = new HashSet<String>();
 			if(query != null && query.getExtensions() != null) {

@@ -24,7 +24,8 @@ public class Fetcher {
 				.build();
 			return client.execute(get, resp -> {
 				var entity = resp.getEntity();
-				var body = entity == null ? "" : EntityUtils.toString(entity);
+				var body = entity == null ? ""
+					: EntityUtils.toString(entity, Integer.MAX_VALUE);
 				if (resp.getCode() >= 400) {
 					var snippet = body.length() > 200 ? body.substring(0, 200) : body;
 					throw new IOException("HTTP " + resp.getCode() + " fetching " + url

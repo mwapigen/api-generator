@@ -41,6 +41,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated clients are now delomboked during generation: the emitted sources,
   `pom.xml`, and `module-info.java` contain no Lombok dependency, imports, or
   annotations. Templates and runtime sources still use Lombok internally.
+- Removed raw-type and unchecked warnings from generated runtime APIs and
+  test reflection helpers.
+- Generated `package-info.java` and `module-info.java` files now include
+  package and module Javadoc comments and are rendered from Rocker templates
+  instead of inline string builders.
+- Generated modules now return `Module.Builder` from `builder()` instead of
+  exposing a private nested implementation type, and `module-info.java`
+  requires `httpclient5` and `httpcore5` transitively so generated clients can
+  access types appearing in public API signatures.
+- Replaced deprecated Commons Lang, Jackson and HttpClient API calls in the
+  generator and generated runtime with their current equivalents, keeping
+  generated clients free of deprecation warnings.
+- Generated sources are now post-processed with google-java-format's
+  `RemoveUnusedImports` before formatting, removing imports that are no longer
+  needed.
 - Generated runtime no longer uses Lombok `@SneakyThrows`; checked API failures
   are declared and propagated explicitly (`ApiException` for the Action API,
   `IOException` for REST).

@@ -1,0 +1,25 @@
+@import java.util.List
+
+@args(String pkg, List<String> packages)
+/**
+ * Named Java module for the generated MediaWiki API client.
+ *
+ * <p>Exports every generated package and opens them to Jackson for reflective
+ * serialization. Shared Jackson and HTTP client modules are required
+ * transitively where their types appear in public API signatures.
+ */
+module @(pkg) {
+	requires transitive com.fasterxml.jackson.annotation;
+	requires transitive tools.jackson.core;
+	requires transitive tools.jackson.databind;
+	requires transitive org.apache.httpcomponents.client5.httpclient5;
+	requires transitive org.apache.httpcomponents.core5.httpcore5;
+	requires org.apache.commons.lang3;
+	requires org.slf4j;
+	requires transitive org.jspecify;
+@for(p : packages) {	exports @(p);
+}
+
+@for(p : packages) {	opens @(p) to tools.jackson.databind;
+}
+}

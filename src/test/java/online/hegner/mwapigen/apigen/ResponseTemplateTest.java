@@ -167,8 +167,8 @@ class ResponseTemplateTest {
 			ResponseTemplateTest.class.getClassLoader());
 
 		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
-		sitePF = Enum.valueOf((Class) siteClass, "PF");
-		siteSF = Enum.valueOf((Class) siteClass, "SF");
+		sitePF = siteClass.getField("PF").get(null);
+		siteSF = siteClass.getField("SF").get(null);
 		var resolverType = loader.loadClass(PACKAGE + ".common.pageref.TestPageIdResolver");
 		resolver = resolverType.getConstructor().newInstance();
 		setField(resolver, "site", sitePF);
@@ -416,7 +416,7 @@ class ResponseTemplateTest {
 		assertEquals("Warning", call(call(warning, "getResult"), "name"));
 		var warnings = call(warning, "getWarnings");
 		assertEquals("Example.jpg", call(call(warnings, "getExists"), "getName"));
-		var duplicates = (List<Object>) call(warnings, "getDuplicate");
+		var duplicates = list(warnings, "getDuplicate");
 		assertEquals(2, duplicates.size());
 		assertEquals("A.jpg", call(duplicates.get(0), "getName"));
 		assertEquals("B.jpg", call(duplicates.get(1), "getName"));
@@ -545,14 +545,14 @@ class ResponseTemplateTest {
 		var jsonFields = anyJsonClass.getDeclaredField("jsonFields");
 		jsonFields.setAccessible(true);
 		assertNull(jsonFields.get(clean), "no map should be allocated without unknown fields");
-		assertThrows(UnsupportedOperationException.class,
-			() -> ((Map<String, Object>) call(clean, "getJsonFields")).put("x", null));
+		Map<String, Object> cleanFields = map(clean, "getJsonFields");
+		assertThrows(UnsupportedOperationException.class, () -> cleanFields.put("x", null));
 
 		var node = JSON.readTree(Files.readString(FIXTURES.resolve("edit-success.json")));
 		((tools.jackson.databind.node.ObjectNode) node).putObject("extra").put("value", 1);
 		var withUnknown = JSON.treeToValue(node, editClass);
 		assertNotNull(jsonFields.get(withUnknown));
-		var fields = (Map<String, JsonNode>) call(withUnknown, "getJsonFields");
+		Map<String, JsonNode> fields = map(withUnknown, "getJsonFields");
 		assertEquals(1, fields.get("extra").get("value").intValue());
 		assertThrows(UnsupportedOperationException.class, () -> fields.put("other", null));
 		@SuppressWarnings("unchecked")
@@ -905,7 +905,7 @@ class ResponseTemplateTest {
 		assertEquals("Baz_Qux", call(interwiki, "getHash"));
 		assertEquals("pfw:Foo Bar#Baz_Qux", call(interwiki, "toFullTitle"));
 
-		var ns = Enum.valueOf((Class) nsClass, "CATEGORY");
+		var ns = nsClass.getField("CATEGORY").get(null);
 		var explicitTitle = ofNs.invoke(null, ns, "Foo_Bar#Baz_Qux");
 		assertEquals("Foo Bar", call(explicitTitle, "getName"));
 		assertEquals("Baz_Qux", call(explicitTitle, "getHash"));
@@ -913,7 +913,7 @@ class ResponseTemplateTest {
 		var interwikiClass = loader.loadClass(PACKAGE + ".common.Interwiki");
 		var ofParts = mwTitleClass.getMethod("of", interwikiClass, nsClass, String.class, String.class);
 		var fromSemanticId = mwTitleClass.getMethod("fromSemanticId", String.class);
-		var pfw = Enum.valueOf((Class) interwikiClass, "PFW");
+		var pfw = interwikiClass.getField("PFW").get(null);
 		var parts = ofParts.invoke(null, pfw, ns, "Foo_Bar", "Baz");
 		assertEquals("pfw:Category:Foo Bar#Baz", call(parts, "toFullTitle"));
 		assertEquals("Foo Bar", call(parts, "getName"));
@@ -951,9 +951,8 @@ class ResponseTemplateTest {
 		assertEquals(title, of.invoke(null, "Category:Foo Bar"));
 		assertEquals(title.hashCode(), of.invoke(null, "Category:Foo Bar").hashCode());
 		assertNotEquals(title, interwiki);
-		assertTrue(((Comparable) title).compareTo(interwiki) != 0);
-		assertTrue(((Comparable) of.invoke(null, "PFW:Bar"))
-			.compareTo(of.invoke(null, "Bar")) != 0);
+		assertTrue(compare(title, interwiki) != 0);
+		assertTrue(compare(of.invoke(null, "PFW:Bar"), of.invoke(null, "Bar")) != 0);
 		assertNotEquals(of.invoke(null, "Bar"), of.invoke(null, "Bar#hash"));
 
 		// ordering: namespace id, then title ignoring first-character case
@@ -961,12 +960,12 @@ class ResponseTemplateTest {
 		var fooLower = of.invoke(null, "foo");
 		var fooUpper = of.invoke(null, "FOO");
 		var categoryFoo = ofNs.invoke(null, ns, "Foo");
-		assertEquals(0, ((Comparable) foo).compareTo(fooLower));
-		assertTrue(((Comparable) foo).compareTo(fooUpper) > 0);
-		assertTrue(((Comparable) categoryFoo).compareTo(foo) > 0);
-		assertTrue(((Comparable) foo).compareTo(categoryFoo) < 0);
+		assertEquals(0, compare(foo, fooLower));
+		assertTrue(compare(foo, fooUpper) > 0);
+		assertTrue(compare(categoryFoo, foo) > 0);
+		assertTrue(compare(foo, categoryFoo) < 0);
 
-		var mainNs = Enum.valueOf((Class) nsClass, "MAIN");
+		var mainNs = nsClass.getField("MAIN").get(null);
 		var renamed = call(title, new Class<?>[] {nsClass}, "withNS", mainNs);
 		assertEquals("Foo Bar", call(renamed, "toFullTitle"));
 
@@ -1195,6 +1194,16 @@ class ResponseTemplateTest {
 	@SuppressWarnings("unchecked")
 	private static List<Object> list(Object target, String method) throws Exception {
 		return (List<Object>) call(target, method);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static <V> Map<String, V> map(Object target, String method) throws Exception {
+		return (Map<String, V>) call(target, method);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static int compare(Object left, Object right) {
+		return ((Comparable<Object>) left).compareTo(right);
 	}
 
 	private static Object getField(Object target, String name) throws Exception {

@@ -153,7 +153,7 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 		transport.close();
 	}
 
-	private static final MainFormatModule FORMAT = Json.create()
+	private static final MainFormatModule<?> FORMAT = Json.create()
 			.utf8(true)
 			.formatversion(JsonFormatversion.V_2);
 
@@ -389,7 +389,8 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 			return transport.send(completeRequest, resp->{
 
 
-				String content = EntityUtils.toString(resp.getEntity(), StandardCharsets.UTF_8);
+				String content = EntityUtils.toString(resp.getEntity(), StandardCharsets.UTF_8,
+					Integer.MAX_VALUE);
 				if(resp.getCode()>=300)
 					throw new ApiException("Status "+resp.getCode()+", Content:\n"+content);
 

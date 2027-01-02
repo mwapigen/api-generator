@@ -459,7 +459,7 @@ public final class @m.getJavaName() implements Module<@(m.getResponseClass()!=nu
 
 	@@Override
 
-	public Builder builder() {
+	public Module.Builder builder() {
 		return builder;
 	}
 

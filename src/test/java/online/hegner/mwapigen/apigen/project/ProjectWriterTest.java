@@ -45,6 +45,18 @@ class ProjectWriterTest {
 	}
 
 	@Test
+	void removesUnusedImports() {
+		var out = ProjectWriter.formatJava("""
+			package test;
+			import java.util.List;
+			import java.util.Set;
+			class A { List<String> values; }
+			""");
+		assertTrue(out.contains("import java.util.List;"), out);
+		assertFalse(out.contains("import java.util.Set;"), out);
+	}
+
+	@Test
 	void formatJavaPassthroughOnInvalidSource() {
 		var broken = "class { this is not java";
 		assertEquals(broken, ProjectWriter.formatJava(broken));
@@ -286,6 +298,8 @@ class ProjectWriterTest {
 		var module = Files.readString(pkgDir.resolve("action/modules/QueryInfo.java"));
 		assertTrue(module.startsWith("package online.hegner.mwapigen.testwiki.action.modules;"));
 		assertFalse(module.contains("{{"));
+		assertTrue(module.contains("public Module.Builder builder()"),
+			"builder() must not expose the private Builder implementation type:\n" + module);
 		assertTrue(module.contains("ctx.checkSupported(\"file\", Site.PF)"),
 			"selected parameters must be validated against the site:\n" + module);
 		assertTrue(module.contains("var __supported = __value_prop.getSupportedSites();")
@@ -311,19 +325,29 @@ class ProjectWriterTest {
 		assertTrue(Files.exists(outDir.resolve("lombok.config")));
 		assertTrue(Files.exists(outDir.resolve(".gitignore")));
 		var moduleInfo = Files.readString(outDir.resolve("src/main/java/module-info.java"));
-		assertTrue(moduleInfo.startsWith("module online.hegner.mwapigen.testwiki {"),
+		assertTrue(moduleInfo.startsWith("/**"),
+			"generated module descriptor must have javadoc:\n" + moduleInfo);
+		assertTrue(moduleInfo.contains("module online.hegner.mwapigen.testwiki {"),
 			"generated project must declare a named module:\n" + moduleInfo);
 		assertTrue(moduleInfo.contains("exports online.hegner.mwapigen.testwiki;"), moduleInfo);
 		assertTrue(moduleInfo.contains("exports online.hegner.mwapigen.testwiki.common;"), moduleInfo);
 		assertTrue(moduleInfo.contains("exports online.hegner.mwapigen.testwiki.action.parameters;"),
 			moduleInfo);
-		assertTrue(moduleInfo.contains(
+		var compactModuleInfo = moduleInfo.replaceAll("\\s+", " ");
+		assertTrue(compactModuleInfo.contains(
 			"opens online.hegner.mwapigen.testwiki.common.pageref to tools.jackson.databind;"),
 			moduleInfo);
-		assertTrue(moduleInfo.contains(
+		assertTrue(compactModuleInfo.contains(
 			"opens online.hegner.mwapigen.testwiki.action.parameters to tools.jackson.databind;"),
 			moduleInfo);
+		assertTrue(moduleInfo.contains(
+			"requires transitive org.apache.httpcomponents.client5.httpclient5;"), moduleInfo);
+		assertTrue(moduleInfo.contains(
+			"requires transitive org.apache.httpcomponents.core5.httpcore5;"), moduleInfo);
 		assertTrue(Files.exists(pkgDir.resolve("package-info.java")));
+		var pkgInfo = Files.readString(pkgDir.resolve("package-info.java"));
+		assertTrue(pkgInfo.startsWith("/**"),
+			"generated package descriptor must have javadoc:\n" + pkgInfo);
 		assertTrue(Files.exists(pkgDir.resolve("common/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("common/pageref/package-info.java")));
 		assertTrue(Files.exists(pkgDir.resolve("action/package-info.java")));
@@ -509,10 +533,10 @@ class ProjectWriterTest {
 		p.setEnumValues(enumValues);
 		switch (type) {
 			case ENUM -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.arrayNode()
-				.addAll(enumValues.stream().map(v -> tools.jackson.databind.node.JsonNodeFactory.instance.textNode(v))
+				.addAll(enumValues.stream().map(v -> tools.jackson.databind.node.JsonNodeFactory.instance.stringNode(v))
 					.collect(java.util.stream.Collectors.toList())));
-			case STRING -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.textNode("string"));
-			default -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.textNode(type.getJsonValue()));
+			case STRING -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.stringNode("string"));
+			default -> p.setType(tools.jackson.databind.node.JsonNodeFactory.instance.stringNode(type.getJsonValue()));
 		}
 		return p;
 	}
