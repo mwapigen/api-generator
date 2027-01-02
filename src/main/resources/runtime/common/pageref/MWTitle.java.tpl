@@ -7,6 +7,8 @@ import java.util.Objects;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonValue;
 
+import org.apache.commons.lang3.StringUtils;
+
 import {{PACKAGE}}.Site;
 import {{PACKAGE}}.common.Interwiki;
 import {{PACKAGE}}.common.NS;
@@ -42,6 +44,9 @@ public final class MWTitle implements MWTitleLike {
 	 * namespace prefix and {@code #fragment}. Underscores in the name are
 	 * normalized to spaces.
 	 *
+	 * <p>If the text contains exactly three {@code #} characters, it is parsed
+	 * as a Semantic MediaWiki object ID via {@link #fromSemanticId(String)}.
+	 *
 	 * @param txt the title text to parse
 	 * @return the parsed title
 	 */
@@ -49,6 +54,9 @@ public final class MWTitle implements MWTitleLike {
 		// typical wiki form
 		NS ns = NS.MAIN;
 		String name = Objects.requireNonNull(txt, "txt").strip();
+		int hashCount = StringUtils.countMatches(name, '#');
+		if(hashCount == 3)
+			return fromSemanticId(name);
 		String hash = null;
 		Interwiki interwiki = null;
 
@@ -121,7 +129,7 @@ public final class MWTitle implements MWTitleLike {
 	 */
 	public static MWTitle fromSemanticId(String semanticId) {
 		var id = Objects.requireNonNull(semanticId, "semanticId");
-		var parts = id.split("#", 4);
+		var parts = StringUtils.splitPreserveAllTokens(id, "#", 4);
 		if(parts.length != 4)
 			throw new IllegalArgumentException("Invalid semantic ID: "+id);
 		NS ns;

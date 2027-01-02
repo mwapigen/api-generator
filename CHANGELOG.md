@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Added `MWTitle.of(Interwiki, NS, String, String)` and
   `MWTitle.fromSemanticId(String)` for parsing Semantic MediaWiki object IDs
-  (`TITLE#NAMESPACE_ID#INTERWIKI#HASH`).
+  (`TITLE#NAMESPACE_ID#INTERWIKI#HASH`). `MWTitle.of(String)` parses strings
+  containing exactly three `#` characters via `fromSemanticId`.
 - Generated repositories now include a `.gitignore` ignoring `/target/`,
   `/.settings`, `.classpath`, and `.project`.
 - Added the sealed `MWTitleLike` interface with the shared non-static title

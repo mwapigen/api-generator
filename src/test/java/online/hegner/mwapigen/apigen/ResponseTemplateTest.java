@@ -822,6 +822,14 @@ class ResponseTemplateTest {
 		var semanticWithoutHash = fromSemanticId.invoke(null, "Some_Page#0##");
 		assertEquals("Some Page", call(semanticWithoutHash, "toFullTitle"));
 		assertNull(call(semanticWithoutHash, "getHash"));
+		// of(String) detects semantic IDs by exactly three '#' characters
+		assertEquals(semantic, of.invoke(null,
+			"The_Fabric_of_Reality#128##_99377c17e2b2547af24ddf44786e1f73"));
+		assertEquals(semanticWithInterwiki, of.invoke(null, "Some_Page#14#PFW#Frag"));
+		assertEquals(semanticWithoutHash, of.invoke(null, "Some_Page#0##"));
+		assertEquals("Foo#Bar", call(of.invoke(null, "Foo#Bar"), "toFullTitle"));
+		assertEquals("Foo#Bar#Baz#Qux#Quux",
+			call(of.invoke(null, "Foo#Bar#Baz#Qux#Quux"), "toFullTitle"));
 		var invalidSemantic = assertThrows(java.lang.reflect.InvocationTargetException.class,
 			() -> fromSemanticId.invoke(null, "Some_Page#999999##"));
 		assertInstanceOf(IllegalArgumentException.class, invalidSemantic.getCause());
