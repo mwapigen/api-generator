@@ -47,8 +47,10 @@ import tools.jackson.databind.JsonNode;
 	import @(pkg).action.parameters.@(ref.getJavaType()).@ref.getJavaModuleType();}
 
 
-@if(m.getDescription()!=null || !m.getHelpUrls().isEmpty() || m.getPhpPath()!=null) {/**
+@if(m.getDescription()!=null || !m.getHelpUrls().isEmpty() || m.getPhpPath()!=null || m.isExtension()) {/**
 @if(m.getDescription()!=null) { * @m.getDescription()
+}
+@if(m.isExtension()) { * <p>Extension: @m.getExtensionName()@if(m.getExtensionVersion()!=null){ @m.getExtensionVersion()}else{ (version unknown)}
 }
 @if(!m.getHelpUrls().isEmpty()) { * <p>API documentation: @for((i,u):m.getHelpUrls()) {@if(!i.first()){ | }<a href="@u">@u</a>}
 }

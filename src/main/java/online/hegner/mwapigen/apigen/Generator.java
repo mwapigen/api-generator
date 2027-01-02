@@ -92,7 +92,7 @@ public class Generator {
 		List<DTOs.GenAPIResult> results = new ArrayList<>();
 		for (var w : cfg.wikis()) {
 			String url = w.actionURL()
-				+ "?action=query&meta=siteinfo&siprop=namespaces%7Cinterwikimap%7Cusergroups"
+				+ "?action=query&meta=siteinfo&siprop=general%7Cextensions%7Cnamespaces%7Cinterwikimap%7Cusergroups"
 				+ "&format=json&formatversion=2&utf8=1";
 			log.info("Fetching siteinfo from {}", w.name());
 			results.add(parseJson(url, DTOs.GenAPIResult.class));

@@ -317,7 +317,7 @@ public class ProjectWriter {
 		// the post-processor skips GenReadme). Rocker emits the newline after
 		// the @args line, so strip the leading blank lines it produces.
 		Files.writeString(outDir.resolve("README.md"),
-			GenReadme.template(cfg, pkg, version)
+			GenReadme.template(cfg, pkg, version, info)
 				.render(StringBuilderOutput.FACTORY)
 				.toString().stripLeading());
 	}

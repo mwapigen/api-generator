@@ -33,12 +33,9 @@ import {{PACKAGE}}.common.Exceptions.ApiRuntimeException;
 import {{PACKAGE}}.action.common.JsonMerge;
 import {{PACKAGE}}.action.common.Module;
 import {{PACKAGE}}.common.HttpTransport;
-import {{PACKAGE}}.common.pageref.MWTitle;
 import {{PACKAGE}}.common.pageref.PageCache;
 import {{PACKAGE}}.common.pageref.PageId;
 import {{PACKAGE}}.common.pageref.PageIdResolver;
-import {{PACKAGE}}.common.pageref.PageRef;
-import {{PACKAGE}}.common.pageref.PageRefFull;
 import {{PACKAGE}}.common.pageref.PageTitle;
 import {{PACKAGE}}.common.Retry;
 import {{PACKAGE}}.common.Retry.RetryException;
@@ -255,42 +252,6 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 	@Override
 	public void cache(PageTitle title, PageId id) {
 		pageCache.put(title, id);
-	}
-
-	/** creates a title reference (convenience for string callers) */
-	public @Nullable PageTitle page(String title) {
-		return title == null || title.isBlank() ? null : PageRef.of(site, title);
-	}
-
-	/** creates a page id reference bound to this executor's site */
-	public @Nullable PageId page(int id) {
-		return id <= 0 ? null : PageRef.of(site, id);
-	}
-
-	/** creates a reference with whichever of id/title are present */
-	public @Nullable PageRef page(@Nullable Integer id, @Nullable String title) {
-		return PageRef.create(site, id, title == null ? null : MWTitle.of(title));
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageTitle page(@Nullable PageTitle title) {
-		return title;
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageTitle page(@Nullable MWTitle title) {
-		return title == null ? null : PageRef.of(site, title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageId page(@Nullable PageId id) {
-		return id;
 	}
 
 	/** {@inheritDoc} */

@@ -8,36 +8,18 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import {{PACKAGE}}.Site;
 import {{PACKAGE}}.action.ActionClient;
 import {{PACKAGE}}.action.ActionExecutor;
-import {{PACKAGE}}.action.ActionExecutor.RequestResult;
-import {{PACKAGE}}.action.modules.Edit;
-import {{PACKAGE}}.action.modules.Parse;
-import {{PACKAGE}}.action.modules.Query;
-import {{PACKAGE}}.action.parameters.EditContentmodel;
-import {{PACKAGE}}.action.common.Module;
-import {{PACKAGE}}.action.parameters.ParseProp;
-import {{PACKAGE}}.action.parameters.QueryProp.QueryPropModule;
-import {{PACKAGE}}.action.responses.EditResponse;
-import {{PACKAGE}}.action.responses.Page;
-import {{PACKAGE}}.action.responses.ParseResponse;
-import {{PACKAGE}}.action.responses.QueryResponse;
-import {{PACKAGE}}.common.ApiResponse;
-import {{PACKAGE}}.common.Exceptions.ApiException;
 import {{PACKAGE}}.common.HttpTransport;
 import {{PACKAGE}}.common.Retry;
 import {{PACKAGE}}.common.RetryStrategy;
-import {{PACKAGE}}.common.pageref.MWTitle;
 import {{PACKAGE}}.common.pageref.PageCache;
 import {{PACKAGE}}.common.pageref.PageId;
 import {{PACKAGE}}.common.pageref.PageIdResolver;
-import {{PACKAGE}}.common.pageref.PageRef;
-import {{PACKAGE}}.common.pageref.MWRef;
 import {{PACKAGE}}.common.pageref.PageTitle;
 import {{PACKAGE}}.rest.RestClient;
 import {{PACKAGE}}.rest.RestExecutor;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import tools.jackson.databind.JavaType;
 
 /**
  * Shared high-level MediaWiki client facade combining the Action and REST APIs.
@@ -162,105 +144,5 @@ public class MediaWikiClient implements Closeable, PageIdResolver {
 	@Override
 	public void cache(PageTitle title, PageId id) {
 		actionExecutor.cache(title, id);
-	}
-
-	// Convenience delegates retained on the shared facade.
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageTitle page(String title) {
-		return action.page(title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageId page(int id) {
-		return action.page(id);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageRef page(@Nullable Integer id, @Nullable String title) {
-		return action.page(id, title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageTitle page(@Nullable PageTitle title) {
-		return action.page(title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageTitle page(@Nullable MWTitle title) {
-		return action.page(title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageId page(@Nullable PageId id) {
-		return action.page(id);
-	}
-
-	/**
-	 * Fetches the raw wikitext of a page.
-	 */
-	public @Nullable String getWikitext(MWRef page) throws ApiException {
-		return action.getWikitext(page);
-	}
-
-	/**
-	 * Checks whether a page exists.
-	 */
-	public boolean exists(MWRef page) throws ApiException {
-		return action.exists(page);
-	}
-
-	/**
-	 * Queries page properties for a page.
-	 */
-	public Page getPageProperties(MWRef page, QueryPropModule... props) throws ApiException {
-		return action.getPageProperties(page, props);
-	}
-
-	/**
-	 * Edits a page and returns the edit response.
-	 */
-	public @Nullable EditResponse edit(MWRef page, String content, String reason) throws ApiException {
-		return action.edit(page, content, reason);
-	}
-
-	/**
-	 * Edits a page and returns the edit response.
-	 */
-	public @Nullable EditResponse edit(MWRef page, String content, String reason,
-			@Nullable EditContentmodel contentModel) throws ApiException {
-		return action.edit(page, content, reason, contentModel);
-	}
-
-	/**
-	 * Runs an Action API module and returns its typed response.
-	 */
-	public <T extends ApiResponse> @Nullable T run(Module<?> action, Class<T> type) throws ApiException {
-		return this.action.run(action, type);
-	}
-
-	/**
-	 * Runs an Action API module and returns its typed response.
-	 */
-	public <RESPONSE extends ApiResponse> @Nullable RESPONSE run(Module<RESPONSE> action) throws ApiException {
-		return this.action.run(action);
-	}
-
-	/**
-	 * Runs a module and returns both the response envelope and a mapped result.
-	 */
-	public <T> RequestResult<T> complexRun(Module<?> action, String mappedField, JavaType type) throws ApiException {
-		return this.action.complexRun(action, mappedField, type);
 	}
 }

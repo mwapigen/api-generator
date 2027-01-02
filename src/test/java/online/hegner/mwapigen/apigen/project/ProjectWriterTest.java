@@ -349,6 +349,8 @@ class ProjectWriterTest {
 		var smwbrowse = module("smwbrowse",
 			param("browse", GenAPIParameterType.ENUM, List.of("subject")),
 			param("params", GenAPIParameterType.STRING, List.of()));
+		smwbrowse.setSource("SemanticMediaWiki");
+		smwbrowse.setSourcename("Semantic Media Wiki");
 		modules.put("smwbrowse", APIModule.create(perWikiBoth(smwbrowse), info));
 
 		new ProjectWriter(false).write(cfg, outDir, "20261210", info, modules);
@@ -364,6 +366,12 @@ class ProjectWriterTest {
 		var generated = Files.readString(pkgDir.resolve("action/modules/Smwbrowse.java"));
 		assertTrue(generated.contains("implements Module<SmwbrowseResponse>"), generated);
 		assertTrue(generated.contains("public String responseKey()"), generated);
+		assertTrue(generated.contains("Extension: Semantic Media Wiki 7.4.1"), generated);
+		var readme = Files.readString(outDir.resolve("README.md"));
+		assertTrue(readme.contains("| MediaWiki version |"), readme);
+		assertTrue(readme.contains("| PF | https://pathfinderwiki.com | 1.43.13 |"), readme);
+		assertTrue(readme.contains("## Extensions"), readme);
+		assertTrue(readme.contains("| SemanticMediaWiki | 7.4.1 |"), readme);
 	}
 
 	@Test
@@ -483,6 +491,14 @@ class ProjectWriterTest {
 		iw.setUrl("https://" + host + "/wiki/$1");
 		q.setInterwikimap(List.of(iw));
 		q.setUsergroups(List.of());
+		var general = new DTOs.GenAPIQuery.GenAPIGeneral();
+		general.setGenerator("MediaWiki 1.43.13");
+		q.setGeneral(general);
+		var smw = new DTOs.GenAPIQuery.GenAPIExtension();
+		smw.setName("SemanticMediaWiki");
+		smw.setVersion("7.4.1");
+		smw.setType("semantic");
+		q.setExtensions(List.of(smw));
 		res.setQuery(q);
 		return res;
 	}

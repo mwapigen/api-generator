@@ -6,9 +6,11 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 
 import online.hegner.mwapigen.apigen.Config;
 import online.hegner.mwapigen.apigen.fetch.DTOs;
@@ -27,6 +29,7 @@ import lombok.Getter;
 public class APIInfo {
 
 	private List<Config.WikiEntry> wikis;
+	private List<APIWikiInfo> wikiInfos;
 	private List<APINamespace> namespaces;
 	private List<APIInterwiki> interwikis;
 	private List<APIUserGroup> usergroups;
@@ -42,10 +45,93 @@ public class APIInfo {
 		for (int i = 0; i < wikis.size(); i++)
 			perWiki.put(wikis.get(i), siteinfos.get(i));
 
+		res.wikiInfos = createWikiInfos(perWiki);
 		res.namespaces = mergeNamespaces(perWiki);
 		res.interwikis = mergeInterwikis(perWiki);
 		res.usergroups = mergeUsergroups(perWiki);
 		return res;
+	}
+
+	private static List<APIWikiInfo> createWikiInfos(
+			Map<Config.WikiEntry, DTOs.GenAPIResult> perWiki) {
+		var infos = new ArrayList<APIWikiInfo>();
+		for (var e : perWiki.entrySet()) {
+			var query = e.getValue().getQuery();
+			var generator = query == null || query.getGeneral() == null
+				? null
+				: StringUtils.trimToNull(query.getGeneral().getGenerator());
+			var mediaWikiVersion = generator == null
+				? null
+				: StringUtils.removeStartIgnoreCase(generator, "MediaWiki ");
+			var extensions = new ArrayList<APIExtension>();
+			var seen = new HashSet<String>();
+			if(query != null && query.getExtensions() != null) {
+				for (var ext : query.getExtensions()) {
+					if(ext == null)
+						continue;
+					var name = StringUtils.trimToNull(ext.getName());
+					if(name == null || !seen.add(normalizeExtensionName(name)))
+						continue;
+					var version = StringUtils.trimToNull(ext.getVersion());
+					if(version == null)
+						version = StringUtils.trimToNull(ext.getVcsVersion());
+					extensions.add(new APIExtension(name, version, ext.getType()));
+				}
+			}
+			extensions.sort(Comparator.comparing(APIExtension::getName,
+					String.CASE_INSENSITIVE_ORDER)
+				.thenComparing(APIExtension::getName));
+			infos.add(new APIWikiInfo(new WikiName(e.getKey().name()),
+				mediaWikiVersion, List.copyOf(extensions)));
+		}
+		return List.copyOf(infos);
+	}
+
+	/** Returns the version info for one configured wiki, or null when absent. */
+	public @Nullable APIWikiInfo getWikiInfo(String wikiName) {
+		return getWikiInfo(new WikiName(wikiName));
+	}
+
+	/** Returns the version info for one configured wiki, or null when absent. */
+	public @Nullable APIWikiInfo getWikiInfo(WikiName wiki) {
+		if(wikiInfos == null)
+			return null;
+		for(var info : wikiInfos)
+			if(info.getWiki().equals(wiki))
+				return info;
+		return null;
+	}
+
+	/** Returns the MediaWiki version reported by a wiki, or null when unavailable. */
+	public @Nullable String getMediaWikiVersion(String wikiName) {
+		var info = getWikiInfo(wikiName);
+		return info == null ? null : info.getMediaWikiVersion();
+	}
+
+	/** True when at least one configured wiki reported extensions. */
+	public boolean hasExtensions() {
+		return wikiInfos != null && wikiInfos.stream()
+			.anyMatch(info -> !info.getExtensions().isEmpty());
+	}
+
+	/**
+	 * Finds the version of an extension on a wiki, matching either the
+	 * paraminfo {@code source} or its localized {@code sourcename}.
+	 */
+	public @Nullable String findExtensionVersion(WikiName wiki,
+			@Nullable String source, @Nullable String sourceName) {
+		var info = getWikiInfo(wiki);
+		if(info == null)
+			return null;
+		var extension = info.findExtension(source, sourceName);
+		return extension == null ? null : extension.getVersion();
+	}
+
+	static String normalizeExtensionName(String name) {
+		return name.replace("\u00AD", "")
+			.replace(" ", "")
+			.replace("_", "")
+			.toLowerCase(Locale.ROOT);
 	}
 
 	private static List<APINamespace> mergeNamespaces(Map<Config.WikiEntry, DTOs.GenAPIResult> perWiki) {
@@ -316,6 +402,56 @@ public class APIInfo {
 
 		public boolean isTalk() {
 			return id > 0 && id % 2 == 1;
+		}
+	}
+
+	@Getter
+	public static class APIWikiInfo {
+		private final WikiName wiki;
+		private final @Nullable String mediaWikiVersion;
+		private final List<APIExtension> extensions;
+
+		public APIWikiInfo(WikiName wiki, @Nullable String mediaWikiVersion,
+				List<APIExtension> extensions) {
+			this.wiki = wiki;
+			this.mediaWikiVersion = mediaWikiVersion;
+			this.extensions = extensions;
+		}
+
+		/** Finds an extension by source or localized source name. */
+		public @Nullable APIExtension findExtension(@Nullable String source,
+				@Nullable String sourceName) {
+			String sourceKey = source == null ? null : normalizeExtensionName(source);
+			String nameKey = sourceName == null ? null : normalizeExtensionName(sourceName);
+			for(var extension : extensions) {
+				var key = normalizeExtensionName(extension.getName());
+				if(key.equals(sourceKey) || key.equals(nameKey))
+					return extension;
+			}
+			return null;
+		}
+	}
+
+	@Getter
+	public static class APIExtension implements Comparable<APIExtension> {
+		private final String name;
+		private final @Nullable String version;
+		private final @Nullable String type;
+
+		public APIExtension(String name, @Nullable String version, @Nullable String type) {
+			this.name = name;
+			this.version = version;
+			this.type = type;
+		}
+
+		/** The version for display, using {@code unknown} when unavailable. */
+		public String getDisplayVersion() {
+			return version == null || version.isBlank() ? "unknown" : version;
+		}
+
+		@Override
+		public int compareTo(APIExtension o) {
+			return name.compareToIgnoreCase(o.name);
 		}
 	}
 

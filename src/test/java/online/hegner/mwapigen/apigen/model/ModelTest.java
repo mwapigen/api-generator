@@ -162,6 +162,70 @@ class ModelTest {
 	}
 
 	@Test
+	void mediaWikiAndExtensionVersionsFromSiteinfo() {
+		var res = siteinfo(null);
+		var general = new DTOs.GenAPIQuery.GenAPIGeneral();
+		general.setGenerator("MediaWiki 1.43.13");
+		res.getQuery().setGeneral(general);
+		var smw = new DTOs.GenAPIQuery.GenAPIExtension();
+		smw.setName("SemanticMediaWiki");
+		smw.setVersion("7.4.1");
+		smw.setType("semantic");
+		var vcsOnly = new DTOs.GenAPIQuery.GenAPIExtension();
+		vcsOnly.setName("UniversalLanguageSelector");
+		vcsOnly.setVcsVersion("abc123");
+		var noVersion = new DTOs.GenAPIQuery.GenAPIExtension();
+		noVersion.setName("NoVersionExtension");
+		var unnamed = new DTOs.GenAPIQuery.GenAPIExtension();
+		unnamed.setVersion("1.0");
+		res.getQuery().setExtensions(List.of(unnamed, vcsOnly, smw, noVersion));
+
+		var info = APIInfo.create(List.of(pf), List.of(res));
+		assertEquals("1.43.13", info.getMediaWikiVersion("PF"));
+		assertNull(info.getMediaWikiVersion("SF"));
+		assertTrue(info.hasExtensions());
+		var wikiInfo = info.getWikiInfo("PF");
+		assertEquals(List.of("NoVersionExtension", "SemanticMediaWiki",
+				"UniversalLanguageSelector"),
+			wikiInfo.getExtensions().stream().map(APIInfo.APIExtension::getName).toList());
+		assertEquals("7.4.1", info.findExtensionVersion(new WikiName("PF"),
+			"SemanticMediaWiki", "Semantic Media Wiki"));
+		assertEquals("abc123", info.findExtensionVersion(new WikiName("PF"),
+			"UniversalLanguageSelector", "Universal\u00ADLanguage\u00ADSelector"));
+		assertNull(info.findExtensionVersion(new WikiName("SF"),
+			"SemanticMediaWiki", null));
+		assertEquals("unknown", wikiInfo.getExtensions().getFirst().getDisplayVersion());
+	}
+
+	@Test
+	void extensionModuleResolvesVersionFromSiteinfo() {
+		var res = siteinfo(null);
+		var smw = new DTOs.GenAPIQuery.GenAPIExtension();
+		smw.setName("SemanticMediaWiki");
+		smw.setVersion("7.4.1");
+		res.getQuery().setExtensions(List.of(smw));
+		var info = APIInfo.create(List.of(pf), List.of(res));
+
+		var mod = module("smwbrowse");
+		mod.setSource("SemanticMediaWiki");
+		mod.setSourcename("Semantic Media Wiki");
+		var api = APIModule.create(
+			new LinkedHashMap<>(Map.of(pf, mod)), info);
+
+		assertTrue(api.isExtension());
+		assertEquals("Semantic Media Wiki", api.getExtensionName());
+		assertEquals("7.4.1", api.getExtensionVersion());
+
+		var core = module("query");
+		core.setSource("MediaWiki");
+		core.setSourcename("MediaWiki");
+		var coreApi = APIModule.create(
+			new LinkedHashMap<>(Map.of(pf, core)), info);
+		assertFalse(coreApi.isExtension());
+		assertNull(coreApi.getExtensionVersion());
+	}
+
+	@Test
 	void toConstNameTransliteratesAndSanitizes() {
 		assertEquals("POKEWIKI", APIInfo.toConstName("pokéwiki"));
 		assertEquals("ZH_CLASSICAL", APIInfo.toConstName("zh-classical"));

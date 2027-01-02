@@ -35,6 +35,8 @@ public class PageCache {
 		new LinkedHashMap<>(16, 0.75f, true);
 	private final LinkedHashMap<PageId, Entry<PageTitle>> titles =
 		new LinkedHashMap<>(16, 0.75f, true);
+	private final LinkedHashMap<Object, DisplayTitleEntry> displayTitles =
+		new LinkedHashMap<>(16, 0.75f, true);
 
 	/**
 	 * Creates a page cache.
@@ -123,12 +125,102 @@ public class PageCache {
 	}
 
 	/**
+	 * Returns true when a display title (possibly {@code null} for a missing
+	 * page) is cached for the given title.
+	 */
+	public boolean hasDisplayTitle(PageTitle title) {
+		var key = displayTitleTitleKey(title);
+		synchronized(lock) {
+			evictExpired();
+			return displayTitles.containsKey(key);
+		}
+	}
+
+	/**
+	 * Returns the cached display title for the given title, or null. Use
+	 * {@link #hasDisplayTitle(PageTitle)} to distinguish a missing page from
+	 * an uncached entry.
+	 */
+	public @Nullable String getDisplayTitle(PageTitle title) {
+		var key = displayTitleTitleKey(title);
+		synchronized(lock) {
+			evictExpired();
+			var entry = displayTitles.get(key);
+			return entry == null ? null : entry.value();
+		}
+	}
+
+	/**
+	 * Stores the display title (or {@code null} for a missing page) for a title.
+	 */
+	public void putDisplayTitle(PageTitle title, @Nullable String displayTitle) {
+		putDisplayTitle(displayTitleTitleKey(title), displayTitle);
+	}
+
+	/**
+	 * Returns true when a display title (possibly {@code null} for a missing
+	 * page) is cached for the given page id.
+	 */
+	public boolean hasDisplayTitle(PageId id) {
+		var key = displayTitleIdKey(id);
+		synchronized(lock) {
+			evictExpired();
+			return displayTitles.containsKey(key);
+		}
+	}
+
+	/**
+	 * Returns the cached display title for the given page id, or null. Use
+	 * {@link #hasDisplayTitle(PageId)} to distinguish a missing page from an
+	 * uncached entry.
+	 */
+	public @Nullable String getDisplayTitle(PageId id) {
+		var key = displayTitleIdKey(id);
+		synchronized(lock) {
+			evictExpired();
+			var entry = displayTitles.get(key);
+			return entry == null ? null : entry.value();
+		}
+	}
+
+	/**
+	 * Stores the display title (or {@code null} for a missing page) for a page id.
+	 */
+	public void putDisplayTitle(PageId id, @Nullable String displayTitle) {
+		putDisplayTitle(displayTitleIdKey(id), displayTitle);
+	}
+
+	private static PageTitle displayTitleTitleKey(PageTitle title) {
+		Objects.requireNonNull(title, "title");
+		return PageRef.of(title.getSite(), title.getTitle().withoutHash());
+	}
+
+	private static PageId displayTitleIdKey(PageId id) {
+		Objects.requireNonNull(id, "id");
+		return PageRef.of(id.getSite(), id.getId());
+	}
+
+	private void putDisplayTitle(Object key, @Nullable String displayTitle) {
+		if(maxSize == 0)
+			return;
+		synchronized(lock) {
+			evictExpired();
+			long expiresAt = maxLifetimeNanos == 0L
+				? Long.MAX_VALUE
+				: System.nanoTime() + maxLifetimeNanos;
+			displayTitles.put(key, new DisplayTitleEntry(displayTitle, expiresAt));
+			trimDisplayTitles();
+		}
+	}
+
+	/**
 	 * Removes all cached mappings.
 	 */
 	public void clear() {
 		synchronized(lock) {
 			pageIds.clear();
 			titles.clear();
+			displayTitles.clear();
 		}
 	}
 
@@ -174,6 +266,12 @@ public class PageCache {
 				removeIdMapping(entry.getValue().value(), entry.getKey());
 			}
 		}
+		var displayTitleIt = displayTitles.entrySet().iterator();
+		while(displayTitleIt.hasNext()) {
+			var entry = displayTitleIt.next();
+			if(entry.getValue().expiresAt() - now <= 0)
+				displayTitleIt.remove();
+		}
 	}
 
 	private void removeTitleMapping(PageId id, PageTitle expectedTitle) {
@@ -197,5 +295,15 @@ public class PageCache {
 		}
 	}
 
+	private void trimDisplayTitles() {
+		while(displayTitles.size() > maxSize) {
+			var it = displayTitles.entrySet().iterator();
+			it.next();
+			it.remove();
+		}
+	}
+
 	private record Entry<T>(T value, long expiresAt) {}
+
+	private record DisplayTitleEntry(@Nullable String value, long expiresAt) {}
 }

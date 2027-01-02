@@ -218,10 +218,27 @@ public final class DTOs {
 
 	@Data
 	public static class GenAPIQuery {
+		private GenAPIGeneral general;
+		private List<GenAPIExtension> extensions;
 		private Map<Integer, GenAPINamespace> namespaces;
 		private List<GenAPIInterwiki> interwikimap;
 		private List<UserGroup> usergroups;
 		private List<GenAPIMessage> allmessages;
+
+		@Data
+		public static class GenAPIGeneral {
+			private String generator;
+		}
+
+		@Data
+		public static class GenAPIExtension {
+			private String type;
+			private String name;
+			private String version;
+			@JsonProperty("vcs-version")
+			private String vcsVersion;
+			private String url;
+		}
 
 		@Getter
 		@Setter

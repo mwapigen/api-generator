@@ -48,6 +48,12 @@ public class APIModule {
 	private List<String> helpUrls = new ArrayList<>();
 	/** the MediaWiki PHP class implementing this module, if it is core */
 	private String phpClass;
+	/** paraminfo source id (e.g. {@code SemanticMediaWiki}) */
+	private String source;
+	/** paraminfo localized source name (e.g. {@code Semantic Media Wiki}) */
+	private String sourceName;
+	/** version of the defining extension from siteinfo, when available */
+	private String extensionVersion;
 	private List<APIParam> parameters = new ArrayList<>();
 	private List<APIParam> requiredParameters = new ArrayList<>();
 	private List<APIParam> optionalParameters = new ArrayList<>();
@@ -107,6 +113,15 @@ public class APIModule {
 			if (r.phpClass == null && m.getClassname() != null
 				&& "MediaWiki".equals(m.getSourcename()))
 				r.phpClass = m.getClassname();
+			if (r.source == null && m.getSource() != null)
+				r.source = m.getSource();
+			if (r.sourceName == null && m.getSourcename() != null)
+				r.sourceName = m.getSourcename();
+			if (r.extensionVersion == null && global != null
+				&& isExtensionSource(m.getSource(), m.getSourcename())) {
+				r.extensionVersion = global.findExtensionVersion(
+					new WikiName(wiki.name()), m.getSource(), m.getSourcename());
+			}
 			r.mustbeposted |= m.isMustbeposted();
 		}
 
@@ -273,6 +288,24 @@ public class APIModule {
 		if (referencedBy.stream().anyMatch(p -> "meta".equals(p.getRawName())))
 			return ResultKind.META;
 		return ResultKind.NONE;
+	}
+
+	/** True when this module is provided by an extension rather than MediaWiki core. */
+	public boolean isExtension() {
+		return isExtensionSource(source, sourceName);
+	}
+
+	private static boolean isExtensionSource(String source, String sourceName) {
+		return (source != null && !source.isBlank() && !"MediaWiki".equalsIgnoreCase(source))
+			|| (sourceName != null && !sourceName.isBlank()
+				&& !"MediaWiki".equalsIgnoreCase(sourceName));
+	}
+
+	/** The extension name shown in class javadoc. */
+	public String getExtensionName() {
+		if(sourceName != null && !sourceName.isBlank())
+			return sourceName;
+		return source;
 	}
 
 	/** PHP source path for core MediaWiki modules, e.g. {@code includes/Api/ApiParse.php} */

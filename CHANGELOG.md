@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`sobj`) entries replace data items referencing their subject ids, and data
   item values are converted according to their type. These runtime classes are
   only emitted into generated clients that support the `smwbrowse` module.
+- Generated READMEs now include each site's MediaWiki version and its installed
+  extension versions. Action endpoint classes provided by an extension include
+  the extension name and resolved version in their class javadoc.
 - Generated repositories now include a `.gitignore` ignoring `/target/`,
   `/.settings`, `.classpath`, and `.project`.
 - Added the sealed `MWTitleLike` interface with the shared non-static title
@@ -28,6 +31,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Removed the Action API convenience delegates from `MediaWikiClient` and the
+  `PageRef` creation helpers from `ActionClient`/`ActionExecutor`; use
+  `client.action()` for Action API helpers and the static `PageRef.of`/`PageRef.create`
+  functions for page references.
 - Generated clients are now delomboked during generation: the emitted sources,
   `pom.xml`, and `module-info.java` contain no Lombok dependency, imports, or
   annotations. Templates and runtime sources still use Lombok internally.

@@ -18,12 +18,9 @@ import {{PACKAGE}}.action.responses.QueryResponse;
 import {{PACKAGE}}.common.ApiResponse;
 import {{PACKAGE}}.common.Exceptions.ApiException;
 import {{PACKAGE}}.common.RetryStrategy;
-import {{PACKAGE}}.common.pageref.MWTitle;
 import {{PACKAGE}}.common.pageref.PageCache;
 import {{PACKAGE}}.common.pageref.PageId;
-import {{PACKAGE}}.common.pageref.PageRef;
 import {{PACKAGE}}.common.pageref.MWRef;
-import {{PACKAGE}}.common.pageref.PageTitle;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -96,44 +93,6 @@ public class ActionClient {
 	public ActionClient(String botname, ActionExecutor executor) {
 		this.botname = botname;
 		this.executor = executor;
-	}
-
-	/** a title-only page reference */
-	public @Nullable PageTitle page(String title) {
-		return executor.page(title);
-	}
-
-	/** an id-only page reference bound to this client's site */
-	public @Nullable PageId page(int id) {
-		return executor.page(id);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageRef page(@Nullable Integer id, @Nullable String title) {
-		return executor.page(id, title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageTitle page(@Nullable PageTitle title) {
-		return executor.page(title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageTitle page(@Nullable MWTitle title) {
-		return executor.page(title);
-	}
-
-	/**
-	 * Creates or normalizes a page reference for this site.
-	 */
-	public @Nullable PageId page(@Nullable PageId id) {
-		return executor.page(id);
 	}
 
 	/**
