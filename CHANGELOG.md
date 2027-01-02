@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Added `ActionClient.getDisplayTitle` and `ActionClient.getDisplayTitles`
+  for `MWTitleLike` values (using `prop=info&inprop=displaytitle`) with
+  per-page caching in `PageCache`.
 - Removed the Action API convenience delegates from `MediaWikiClient` and the
   `PageRef` creation helpers from `ActionClient`/`ActionExecutor`; use
   `client.action()` for Action API helpers and the static `PageRef.of`/`PageRef.create`

@@ -35,7 +35,7 @@ public class PageCache {
 		new LinkedHashMap<>(16, 0.75f, true);
 	private final LinkedHashMap<PageId, Entry<PageTitle>> titles =
 		new LinkedHashMap<>(16, 0.75f, true);
-	private final LinkedHashMap<Object, DisplayTitleEntry> displayTitles =
+	private final LinkedHashMap<PageTitle, DisplayTitleEntry> displayTitles =
 		new LinkedHashMap<>(16, 0.75f, true);
 
 	/**
@@ -154,40 +154,7 @@ public class PageCache {
 	 * Stores the display title (or {@code null} for a missing page) for a title.
 	 */
 	public void putDisplayTitle(PageTitle title, @Nullable String displayTitle) {
-		putDisplayTitle(displayTitleTitleKey(title), displayTitle);
-	}
-
-	/**
-	 * Returns true when a display title (possibly {@code null} for a missing
-	 * page) is cached for the given page id.
-	 */
-	public boolean hasDisplayTitle(PageId id) {
-		var key = displayTitleIdKey(id);
-		synchronized(lock) {
-			evictExpired();
-			return displayTitles.containsKey(key);
-		}
-	}
-
-	/**
-	 * Returns the cached display title for the given page id, or null. Use
-	 * {@link #hasDisplayTitle(PageId)} to distinguish a missing page from an
-	 * uncached entry.
-	 */
-	public @Nullable String getDisplayTitle(PageId id) {
-		var key = displayTitleIdKey(id);
-		synchronized(lock) {
-			evictExpired();
-			var entry = displayTitles.get(key);
-			return entry == null ? null : entry.value();
-		}
-	}
-
-	/**
-	 * Stores the display title (or {@code null} for a missing page) for a page id.
-	 */
-	public void putDisplayTitle(PageId id, @Nullable String displayTitle) {
-		putDisplayTitle(displayTitleIdKey(id), displayTitle);
+		putDisplayTitleEntry(displayTitleTitleKey(title), displayTitle);
 	}
 
 	private static PageTitle displayTitleTitleKey(PageTitle title) {
@@ -195,12 +162,7 @@ public class PageCache {
 		return PageRef.of(title.getSite(), title.getTitle().withoutHash());
 	}
 
-	private static PageId displayTitleIdKey(PageId id) {
-		Objects.requireNonNull(id, "id");
-		return PageRef.of(id.getSite(), id.getId());
-	}
-
-	private void putDisplayTitle(Object key, @Nullable String displayTitle) {
+	private void putDisplayTitleEntry(PageTitle key, @Nullable String displayTitle) {
 		if(maxSize == 0)
 			return;
 		synchronized(lock) {

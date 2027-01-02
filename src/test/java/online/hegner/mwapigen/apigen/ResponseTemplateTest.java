@@ -1132,6 +1132,39 @@ class ResponseTemplateTest {
 	}
 
 	@Test
+	void pageCacheStoresDisplayTitlesByTitleIncludingNull() throws Exception {
+		var cacheClass = loader.loadClass(PACKAGE + ".common.pageref.PageCache");
+		var titleClass = loader.loadClass(PACKAGE + ".common.pageref.PageTitle");
+		var titleImplClass = loader.loadClass(PACKAGE + ".common.pageref.PageTitleImpl");
+		var siteClass = loader.loadClass(PACKAGE + "." + "Site");
+		var cache = cacheClass.getConstructor().newInstance();
+		var title = titleImplClass.getMethod("of", siteClass, String.class)
+			.invoke(null, sitePF, "Main Page#fragment");
+
+		cacheClass.getMethod("putDisplayTitle", titleClass, String.class)
+			.invoke(cache, title, "Main Page");
+		assertEquals(true, cacheClass.getMethod("hasDisplayTitle", titleClass).invoke(cache, title));
+		assertEquals("Main Page",
+			cacheClass.getMethod("getDisplayTitle", titleClass).invoke(cache, title));
+		// hash fragments do not create separate cache entries
+		var samePage = titleImplClass.getMethod("of", siteClass, String.class)
+			.invoke(null, sitePF, "Main Page");
+		assertEquals("Main Page",
+			cacheClass.getMethod("getDisplayTitle", titleClass).invoke(cache, samePage));
+
+		var missing = titleImplClass.getMethod("of", siteClass, String.class)
+			.invoke(null, sitePF, "Missing Page");
+		cacheClass.getMethod("putDisplayTitle", titleClass, String.class)
+			.invoke(cache, missing, null);
+		assertEquals(true, cacheClass.getMethod("hasDisplayTitle", titleClass).invoke(cache, missing));
+		assertNull(cacheClass.getMethod("getDisplayTitle", titleClass).invoke(cache, missing));
+
+		cacheClass.getMethod("clear").invoke(cache);
+		assertEquals(false, cacheClass.getMethod("hasDisplayTitle", titleClass).invoke(cache, title));
+		assertEquals(false, cacheClass.getMethod("hasDisplayTitle", titleClass).invoke(cache, missing));
+	}
+
+	@Test
 	void pageIdZeroIsTreatedAsAbsent() throws Exception {
 		var pageClass = loader.loadClass(PACKAGE + ".action.responses." + "Page");
 		var page = JSON.readValue("{\"pageid\":0,\"ns\":2,\"title\":\"User:Foo\"}", pageClass);
