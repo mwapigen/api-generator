@@ -1,7 +1,8 @@
 package {{PACKAGE}}.rest;
 
+import java.io.IOException;
+
 import org.jspecify.annotations.Nullable;
-import lombok.SneakyThrows;
 
 /** Shared REST facade used by generated REST actions. */
 public class RestClient {
@@ -18,8 +19,7 @@ public class RestClient {
 	/**
 	 * Executes the given action using this retry policy.
 	 */
-	@SneakyThrows
-	public <T> @Nullable T execute(RestAction<T> action) {
+	public <T> @Nullable T execute(RestAction<T> action) throws IOException {
 		return executor.execute(action);
 	}
 }

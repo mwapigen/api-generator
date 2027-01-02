@@ -16,7 +16,7 @@ import {{PACKAGE}}.action.responses.Page;
 import {{PACKAGE}}.action.responses.ParseResponse;
 import {{PACKAGE}}.action.responses.QueryResponse;
 import {{PACKAGE}}.common.ApiResponse;
-import {{PACKAGE}}.common.Exceptions.MissingPageException;
+import {{PACKAGE}}.common.Exceptions.ApiException;
 import {{PACKAGE}}.common.RetryStrategy;
 import {{PACKAGE}}.common.pageref.MWTitle;
 import {{PACKAGE}}.common.pageref.PageCache;
@@ -139,7 +139,7 @@ public class ActionClient {
 	/**
 	 * Fetches the raw wikitext of a page.
 	 */
-	public @Nullable String getWikitext(MWRef page) throws MissingPageException {
+	public @Nullable String getWikitext(MWRef page) throws ApiException {
 		var q = Parse.create()
 				.prop(ParseProp.WIKITEXT)
 				.page(page);
@@ -151,7 +151,7 @@ public class ActionClient {
 	/**
 	 * Checks whether a page exists.
 	 */
-	public boolean exists(MWRef page) {
+	public boolean exists(MWRef page) throws ApiException {
 		if(page instanceof PageId) return true;
 
 		var q = Query.create()
@@ -168,7 +168,7 @@ public class ActionClient {
 	/**
 	 * Queries page properties for a page.
 	 */
-	public Page getPageProperties(MWRef page, QueryPropModule... props) {
+	public Page getPageProperties(MWRef page, QueryPropModule... props) throws ApiException {
 		var q = Query.create()
 				.prop(props)
 				.titles(page);
@@ -185,14 +185,14 @@ public class ActionClient {
 	/**
 	 * Edits a page and returns the edit response.
 	 */
-	public @Nullable EditResponse edit(MWRef page, String content, String reason) {
+	public @Nullable EditResponse edit(MWRef page, String content, String reason) throws ApiException {
 		return edit(page, content, reason, null);
 	}
 
 	/**
 	 * Edits a page and returns the edit response.
 	 */
-	public @Nullable EditResponse edit(MWRef page, String content, String reason, @Nullable EditContentmodel contentModel) {
+	public @Nullable EditResponse edit(MWRef page, String content, String reason, @Nullable EditContentmodel contentModel) throws ApiException {
 		log.info("Editing {}", page);
 		var summary = botname == null || botname.isBlank() ? reason : botname+": "+reason;
 		var q = Edit.create(page)
@@ -210,21 +210,21 @@ public class ActionClient {
 	/**
 	 * Runs an Action API module and returns its typed response.
 	 */
-	public <T extends ApiResponse> @Nullable T run(Module<?> action, Class<T> type) {
+	public <T extends ApiResponse> @Nullable T run(Module<?> action, Class<T> type) throws ApiException {
 		return executor.run(action, type);
 	}
 
 	/**
 	 * Runs an Action API module and returns its typed response.
 	 */
-	public <RESPONSE extends ApiResponse> @Nullable RESPONSE run(Module<RESPONSE> action) {
+	public <RESPONSE extends ApiResponse> @Nullable RESPONSE run(Module<RESPONSE> action) throws ApiException {
 		return executor.run(action);
 	}
 
 	/**
 	 * Runs a module and returns both the response envelope and a mapped result.
 	 */
-	public <T> RequestResult<T> complexRun(Module<?> action, String mappedField, JavaType type) {
+	public <T> RequestResult<T> complexRun(Module<?> action, String mappedField, JavaType type) throws ApiException {
 		return executor.complexRun(action, mappedField, type);
 	}
 }

@@ -138,15 +138,9 @@ class ProjectWriterTest {
 			package test.sample;
 
 			import lombok.Getter;
-			import lombok.SneakyThrows;
 
 			public class Sample {
 				@Getter private int value;
-
-				@SneakyThrows
-				public void run() {
-					throw new java.io.IOException();
-				}
 			}
 			""");
 		new ProjectWriter().delombok("test.sample", outDir, srcRoot, java.util.Map.of());
@@ -154,7 +148,6 @@ class ProjectWriterTest {
 		var sample = Files.readString(pkgDir.resolve("Sample.java"));
 		assertFalse(sample.contains("lombok"), sample);
 		assertTrue(sample.contains("getValue()"), sample);
-		assertTrue(sample.contains("Exceptions.sneakyThrow"), sample);
 		assertTrue(Files.exists(srcRoot.resolve("module-info.java")));
 	}
 

@@ -21,7 +21,7 @@ import {{PACKAGE}}.action.responses.Page;
 import {{PACKAGE}}.action.responses.ParseResponse;
 import {{PACKAGE}}.action.responses.QueryResponse;
 import {{PACKAGE}}.common.ApiResponse;
-import {{PACKAGE}}.common.Exceptions.MissingPageException;
+import {{PACKAGE}}.common.Exceptions.ApiException;
 import {{PACKAGE}}.common.HttpTransport;
 import {{PACKAGE}}.common.Retry;
 import {{PACKAGE}}.common.RetryStrategy;
@@ -210,28 +210,28 @@ public class MediaWikiClient implements Closeable, PageIdResolver {
 	/**
 	 * Fetches the raw wikitext of a page.
 	 */
-	public @Nullable String getWikitext(MWRef page) throws MissingPageException {
+	public @Nullable String getWikitext(MWRef page) throws ApiException {
 		return action.getWikitext(page);
 	}
 
 	/**
 	 * Checks whether a page exists.
 	 */
-	public boolean exists(MWRef page) {
+	public boolean exists(MWRef page) throws ApiException {
 		return action.exists(page);
 	}
 
 	/**
 	 * Queries page properties for a page.
 	 */
-	public Page getPageProperties(MWRef page, QueryPropModule... props) {
+	public Page getPageProperties(MWRef page, QueryPropModule... props) throws ApiException {
 		return action.getPageProperties(page, props);
 	}
 
 	/**
 	 * Edits a page and returns the edit response.
 	 */
-	public @Nullable EditResponse edit(MWRef page, String content, String reason) {
+	public @Nullable EditResponse edit(MWRef page, String content, String reason) throws ApiException {
 		return action.edit(page, content, reason);
 	}
 
@@ -239,28 +239,28 @@ public class MediaWikiClient implements Closeable, PageIdResolver {
 	 * Edits a page and returns the edit response.
 	 */
 	public @Nullable EditResponse edit(MWRef page, String content, String reason,
-			@Nullable EditContentmodel contentModel) {
+			@Nullable EditContentmodel contentModel) throws ApiException {
 		return action.edit(page, content, reason, contentModel);
 	}
 
 	/**
 	 * Runs an Action API module and returns its typed response.
 	 */
-	public <T extends ApiResponse> @Nullable T run(Module<?> action, Class<T> type) {
+	public <T extends ApiResponse> @Nullable T run(Module<?> action, Class<T> type) throws ApiException {
 		return this.action.run(action, type);
 	}
 
 	/**
 	 * Runs an Action API module and returns its typed response.
 	 */
-	public <RESPONSE extends ApiResponse> @Nullable RESPONSE run(Module<RESPONSE> action) {
+	public <RESPONSE extends ApiResponse> @Nullable RESPONSE run(Module<RESPONSE> action) throws ApiException {
 		return this.action.run(action);
 	}
 
 	/**
 	 * Runs a module and returns both the response envelope and a mapped result.
 	 */
-	public <T> RequestResult<T> complexRun(Module<?> action, String mappedField, JavaType type) {
+	public <T> RequestResult<T> complexRun(Module<?> action, String mappedField, JavaType type) throws ApiException {
 		return this.action.complexRun(action, mappedField, type);
 	}
 }

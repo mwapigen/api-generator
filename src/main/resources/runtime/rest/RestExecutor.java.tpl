@@ -15,7 +15,6 @@ import org.jspecify.annotations.Nullable;
 import {{PACKAGE}}.Site;
 import {{PACKAGE}}.common.HttpTransport;
 import {{PACKAGE}}.common.Retry.RetryException;
-import lombok.SneakyThrows;
 import tools.jackson.databind.JsonNode;
 
 /** Executes generated typed REST actions over the shared HTTP transport. */
@@ -35,8 +34,7 @@ public class RestExecutor {
 	/**
 	 * Executes the given action using this retry policy.
 	 */
-	@SneakyThrows
-	public <T> @Nullable T execute(RestAction<T> action) {
+	public <T> @Nullable T execute(RestAction<T> action) throws IOException {
 		if(!action.supportedSites().contains(site))
 			throw new RestUnsupportedOperationException(action.operation(), site);
 
@@ -125,7 +123,19 @@ public class RestExecutor {
 			var cause = e.getCause();
 			if(cause == null)
 				throw e;
-			throw cause;
+			if(cause instanceof IOException io)
+				throw io;
+			if(cause instanceof RuntimeException runtime)
+				throw runtime;
+			if(cause instanceof Error error)
+				throw error;
+			throw new IOException(cause);
+		} catch(IOException e) {
+			throw e;
+		} catch(RuntimeException e) {
+			throw e;
+		} catch(Exception e) {
+			throw new IOException(e);
 		}
 	}
 

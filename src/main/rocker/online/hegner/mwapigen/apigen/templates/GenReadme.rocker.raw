@@ -98,7 +98,7 @@ Everything starts from `MediaWikiClient`, a convenience facade over the raw gene
 ```java
 // The client owns a per-instance HTTP connection pool; close it when done.
 try (var api = new MediaWikiClient(Site.PF, accessToken)) {
-	// fetch the wikitext of a page (throws MissingPageException if it does not exist)
+	// fetch the wikitext of a page (throws ApiException; MissingPageException if it does not exist)
 	String wikitext = api.getWikitext(api.page("Main Page"));
 
 	// check existence without parsing the page

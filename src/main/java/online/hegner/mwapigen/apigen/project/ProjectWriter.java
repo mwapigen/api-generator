@@ -368,8 +368,6 @@ public class ProjectWriter {
 				}
 				source = source.replaceAll("(?m)^import lombok\\..*;\\r?\\n", "");
 				source = source.replaceAll("@NonNull\\s+", "");
-				source = source.replace("lombok.Lombok.sneakyThrow",
-					pkg + ".common.Exceptions.sneakyThrow");
 				if (source.contains("lombok"))
 					throw new IOException("Lombok reference remains in " + srcRoot.relativize(file));
 				Files.writeString(file, formatJava(source));

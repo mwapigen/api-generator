@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Generated clients are now delomboked during generation: the emitted sources,
   `pom.xml`, and `module-info.java` contain no Lombok dependency, imports, or
   annotations. Templates and runtime sources still use Lombok internally.
+- Generated runtime no longer uses Lombok `@SneakyThrows`; checked API failures
+  are declared and propagated explicitly (`ApiException` for the Action API,
+  `IOException` for REST).
 - Generated clients are now named JPMS modules (`module-info.java` exporting
   all generated packages and opening them to Jackson). This allows submodule
   `*Module` interfaces in `action.parameters` to be sealed over the final

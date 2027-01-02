@@ -47,7 +47,6 @@ import {{PACKAGE}}.common.ApiResponse;
 import {{PACKAGE}}.action.responses.WrappedResponse;
 import {{PACKAGE}}.action.responses.QueryResponse;
 import lombok.Getter;
-import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.InjectableValues;
@@ -166,7 +165,7 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 	 * by the module. Throws when the generated module has no response class; use
 	 * {@link #run(Module, Class)} with a custom DTO instead.
 	 */
-	public <RESPONSE extends ApiResponse> @Nullable RESPONSE run(Module<RESPONSE> action) {
+	public <RESPONSE extends ApiResponse> @Nullable RESPONSE run(Module<RESPONSE> action) throws ApiException {
 		var model = action.responseType();
 		if(model == null)
 			throw new IllegalArgumentException(
@@ -187,8 +186,7 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 	 * requested number of results is fetched (the server may cap one batch
 	 * below the requested total).
 	 */
-	@SneakyThrows
-	public <T extends ApiResponse> @Nullable T run(Module<?> action, Class<T> model) {
+	public <T extends ApiResponse> @Nullable T run(Module<?> action, Class<T> model) throws ApiException {
 		Class<?> expected = action.responseType();
 		if(expected != null && !expected.isAssignableFrom(model))
 			throw new IllegalArgumentException(
@@ -383,8 +381,7 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 	/**
 	 * Runs a module and returns both the response envelope and a mapped result.
 	 */
-	@SneakyThrows
-	public <T> RequestResult<T> complexRun(Module<?> action, @Nullable String mappedField, JavaType model) {
+	public <T> RequestResult<T> complexRun(Module<?> action, @Nullable String mappedField, JavaType model) throws ApiException {
 
 		var res = jsonRequest(action, mappedField, null);
 		try {
@@ -398,8 +395,7 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 		}
 	}
 
-	@SneakyThrows
-	private RawRequestResult jsonRequest(Module<?> action, @Nullable String mappedField, @Nullable Map<String, String> continueMap) {
+	private RawRequestResult jsonRequest(Module<?> action, @Nullable String mappedField, @Nullable Map<String, String> continueMap) throws ApiException {
 		if(!(action instanceof MainActionModule<?> mainActionModule))
 			throw new IllegalArgumentException(
 				"Module "+action.getClass().getSimpleName()+" is not a main action");
@@ -490,7 +486,19 @@ public class ActionExecutor implements Closeable, PageIdResolver {
 				log.error("Failed API request with retry", e);
 			if(cause == null)
 				throw e;
-			throw cause;
+			if(cause instanceof ApiException api)
+				throw api;
+			if(cause instanceof RuntimeException runtime)
+				throw runtime;
+			if(cause instanceof Error error)
+				throw error;
+			throw new ApiException(cause);
+		} catch(ApiException e) {
+			throw e;
+		} catch(RuntimeException e) {
+			throw e;
+		} catch(Exception e) {
+			throw new ApiException(e);
 		}
 	}
 
